@@ -11,7 +11,8 @@ import {
   moveCell,
 } from "./summary.js";
 import { installDetails } from "./info.js";
-import { email } from "./token.js";
+import { request, draft } from "./token.js";
+import { snapshot } from "./snapshot.js";
 import { choose, stats, rewards } from "./journey.js";
 import { chest, openChest } from "./chest.js";
 
@@ -226,17 +227,15 @@ async function finish() {
   $("status").textContent = "Lv. " + p.level;
   const box = $("finish");
 
-  const proposal = true;
   const code = report.completed ? source.code : play(source,data,report.starter,answers);
-  const send = proposal
-    ? '<a class="go" id="request" target="_blank" rel="noopener noreferrer">Request ID Change</a>'
-    : "";
   box.insertAdjacentHTML(
     "beforeend",
     `<div class="send">
       <label for="code">New Poke ID</label>
       <textarea id="code" rows="1" spellcheck="false" readonly>${code}</textarea>
-      ${send}
+      <a class="go" id="request" target="_blank" rel="noopener noreferrer">Request ID Change</a>
+      <div class="mail-tools"><a id="tile-save" hidden download="summary.png">Save tile</a>
+      <a id="draft-save" hidden download="training-request.eml">Email file with image</a></div>
     </div>`,
   );
   const sizeCode = () => {
@@ -246,14 +245,17 @@ async function finish() {
   sizeCode();
   window.addEventListener("resize", sizeCode);
   box.scrollIntoView({ block: "nearest" });
-  if (proposal) {
-    try {
-      $("request").href = email(config.recipient, code);
-    } catch {
-      $("request").remove();
-      sizeCode();
-      $("status").textContent = "Email unavailable. Keep your New Poke ID.";
-    }
+  try {
+    const mail=request(config.recipient,source.code,code,p,data,stats(p,data));
+    $("request").href=mail.url;
+    snapshot().then(png=>{
+      $("tile-save").href=png;
+      $("draft-save").href=URL.createObjectURL(draft(mail,png));
+      $("tile-save").hidden=$("draft-save").hidden=false;
+    }).catch(()=>{$("status").textContent="Image unavailable. Gmail includes text and a link.";});
+  } catch {
+    $("request").remove();
+    $("status").textContent="Email unavailable. Keep your New Poke ID.";
   }
 }
 export async function start(verified, settings, dex) {

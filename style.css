@@ -1988,3 +1988,6 @@ button.slot[data-info] {
 :host .move-name {
   font-size: 23px;
 }
+
+.mail-tools { grid-column: 1/-1; display:flex; flex-wrap:wrap; gap: 6px 18px; justify-content:flex-end; }
+.mail-tools a {font-size:18px; color:#075654; text-underline-offset:2px;}
