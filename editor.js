@@ -11,7 +11,7 @@ import {
   moveCell,
 } from "./summary.js";
 import { installDetails } from "./info.js";
-import { request, draft } from "./token.js";
+import { request } from "./token.js";
 import { snapshot } from "./snapshot.js";
 import { choose, stats, rewards } from "./journey.js";
 import { chest, openChest } from "./chest.js";
@@ -234,8 +234,7 @@ async function finish() {
       <label for="code">New Poke ID</label>
       <textarea id="code" rows="1" spellcheck="false" readonly>${code}</textarea>
       <a class="go" id="request" target="_blank" rel="noopener noreferrer">Request ID Change</a>
-      <div class="mail-tools"><a id="tile-save" hidden download="summary.png">Save tile</a>
-      <a id="draft-save" hidden download="training-request.eml">Email file with image</a></div>
+      <div class="mail-tools"><a id="tile-save" hidden download="summary.png">Save tile</a></div>
     </div>`,
   );
   const sizeCode = () => {
@@ -250,8 +249,7 @@ async function finish() {
     $("request").href=mail.url;
     snapshot().then(png=>{
       $("tile-save").href=png;
-      $("draft-save").href=URL.createObjectURL(draft(mail,png));
-      $("tile-save").hidden=$("draft-save").hidden=false;
+      $("tile-save").hidden=false;
     }).catch(()=>{$("status").textContent="Image unavailable. Gmail includes text and a link.";});
   } catch {
     $("request").remove();
