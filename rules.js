@@ -1,0 +1,75 @@
+import {check,encode,decode} from "./codec.js";
+import {choose,stats} from "./journey.js";
+export function branch(seed,n){
+  let h=2166136261;
+  for(const c of seed) h=Math.imul(h^c.charCodeAt(0),16777619);
+  return (h>>>0)%n;
+}
+export function view(s,d,starter=null){
+  const keys=Object.values(d.catalog.species), abilities=Object.values(d.catalog.abilities);
+  const p=structuredClone(s);
+  if(p.species===1023){
+    check(starter!=null && Object.hasOwn(d.starters,keys[starter]));
+    p.species=starter;p.starter=starter;
+    const form=d.species[keys[starter]];
+    p.ability=abilities.indexOf(form.abilities[0]);
+    p.moves=[...new Set([1,2,3,4,5].flatMap(l=>form.learn[l]||[]))].slice(-4);
+    p.xp=d.curves[form.growth][5];p.xp_total+=p.xp;
+  }
+  let key=keys[p.species], form=d.species[key];
+  const curve=d.curves[form.growth],level=curve.findLastIndex(x=>x<=p.xp);
+  check(level>=5);
+  const steps=[],seen=new Set(p.moves);
+  function learn(at,l){
+    for(const v of form.learn[l]||[])if(!seen.has(v)){
+      steps.push({kind:"learn",at,v});seen.add(v);
+    }
+  }
+  for(let at=level+1;at<=100&&curve[at]<=p.xp_total;at++){
+    learn(at,at);
+    const evos=form.evolutions.filter(k=>d.species[k]);
+    if(!evos.length)continue;
+    const target=evos[branch(p.owner+":"+key,evos.length)];
+    if(at<d.species[target].at)continue;
+    key=target;form=d.species[key];
+    steps.push({kind:"evolve",at,v:keys.indexOf(key)});
+    learn(at,0);learn(at,at);
+  }
+  for(const r of p.prizes){
+    if(r.item&&!r.itemDone)steps.push({kind:"item",at:r.name,v:Object.values(d.catalog.items).indexOf(d.catalog.rewards[r.item])});
+    if(r.tm&&!r.tmDone)steps.push({kind:"tm",at:r.name,v:r.tm});
+  }
+  return {...p,exp:p.xp,level,steps,remaining:Math.max(0,p.xp_total-p.xp),
+    finalAbility:key===keys[p.species]?p.ability:abilities.indexOf(form.abilities[0])};
+}
+export function play(source,d,starter,answers){
+  const p=view(source,d,starter);
+  let i=0;
+  for(const step of p.steps){
+    if(step.kind==="evolve"){p.species=step.v;continue;}
+    if(step.kind==="tm"&&p.moves.includes(step.v))continue;
+    const a=answers[i++];check(Number.isInteger(a));
+    if(step.kind==="item"){
+      check(a===0||(a===6&&p.item!==step.v));if(a)p.item=step.v;
+    }else p.moves=choose(p.moves,step.v,a);
+  }
+  check(i===answers.length);
+  for(const r of p.prizes){r.itemDone=!!r.item;r.tmDone=!!r.tm;}
+  p.ability=p.finalAbility;p.xp=Math.max(p.xp,p.xp_total);
+  p.choices=answers;
+  return encode(p);
+}
+export function validate(source,code,d){
+  const s=decode(source,d),p=decode(code,d);
+  check(source!==code && s.owner===p.owner && s.course===p.course);
+  check(s.species===1023 || s.xp<s.xp_total || s.prizes.some(r=>r.item&&!r.itemDone||r.tm&&!r.tmDone));
+  check(play(s,d,p.starter,p.choices)===code);
+  return p;
+}
+export function summary(p,d){
+  if(p.species===1023)return null;
+  const key=d.catalog.species[p.species],form=d.species[key],temperament=d.catalog.natures[p.nature];
+  const level=d.curves[form.growth].findLastIndex(x=>x<=p.xp);
+  return {name:form.name,sprite:form.spriteid,types:form.types,level,xp:p.xp,temperament,ability:d.catalog.abilities[p.ability],
+    item:d.catalog.items[p.item],moves:p.moves.map(m=>d.moves[m].name),stats:stats({...p,form,level,temperament},d)};
+}

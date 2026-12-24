@@ -1,0 +1,79 @@
+// Portable student state. Only the workbook's local replay authorizes a change.
+const utf8 = new TextEncoder(), text = new TextDecoder("utf-8",{fatal:true});
+const defaults = [31,31,31,31,31,31,0,0,0,0,0,0];
+export function check(ok){if(!ok) throw Error("Invalid Poke ID or unavailable choice.");}
+export function blank(owner, course, data) {
+  return {owner,course,species:1023,nature:Object.values(data.catalog.natures).indexOf("Hardy"),
+    ability:0,item:0,moves:[],genes:defaults,xp:0,xp_total:0,prizes:[],choices:[],starter:null};
+}
+export function encode(p){
+  const bytes=[];
+  function num(n){
+    check(Number.isSafeInteger(n)&&n>=0&&n<=0xffffffff);
+    while(n>=128){bytes.push(128|(n&127)); n=Math.floor(n/128);}
+    bytes.push(n);
+  }
+  function word(s){const b=utf8.encode(s);check(b.length>0 && b.length<=1024);num(b.length);bytes.push(...b);}
+  check(/^[a-zA-Z0-9._%+-]{1,64}$/.test(p.owner));
+  word(p.course);
+  num(p.species);num(p.xp);num(p.xp_total);
+  const custom=p.genes.some((x,i)=>x!==defaults[i]);
+  bytes.push(p.nature|(custom?32:0)|(p.starter!=null?64:0)|(p.choices.length?128:0));
+  if(custom)bytes.push(...p.genes);
+  if(p.species!==1023){
+    num(p.ability);num(p.item);
+    bytes.push(p.moves.length);for(const m of p.moves)num(m);
+  }
+  num(p.prizes.length);
+  for(const r of p.prizes){
+    word(r.name);
+    bytes.push(r.item|(r.itemDone?32:0)|(r.tmDone?64:0)|(r.tm?128:0));
+    if(r.tm)num(r.tm);
+  }
+  if(p.starter!=null)num(p.starter);
+  if(p.choices.length){
+    num(p.choices.length);
+    let v=0,n=0;
+    for(const x of p.choices){
+      check(Number.isInteger(x)&&x>=0&&x<=6);v|=x<<n;n+=3;
+      if(n>=8){bytes.push(v&255);v>>=8;n-=8;}
+    }
+    if(n)bytes.push(v);
+  }
+  check(bytes.length<=6000);
+  return btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"")+"~"+p.owner;
+}
+export function decode(code,data){
+  check(code.length<8200 && /^[A-Za-z0-9_-]+~[A-Za-z0-9._%+-]{1,64}$/.test(code));
+  const [content,owner]=code.split("~");
+  const b=Uint8Array.from(atob(content.replaceAll("-","+").replaceAll("_","/")),c=>c.charCodeAt(0));
+  let i=0;
+  function byte(){check(i<b.length);return b[i++];}
+  function num(){let n=0;for(let j=0;j<5;j++){const x=byte();n+=(x&127)*2**(7*j);if(x<128)return n;}check(false);}
+  function word(){const n=num();check(n>0&&n<=1024&&i+n<=b.length);i+=n;return text.decode(b.slice(i-n,i));}
+  const p=blank(owner,word(),data);
+  p.species=num();p.xp=num();p.xp_total=num();
+  const flags=byte();p.nature=flags&31;
+  check(data.catalog.natures[p.nature]);
+  if(flags&32)p.genes=defaults.map((_,j)=>{const x=byte();check(x<=(j<6?31:252));return x;});
+  if(p.species!==1023){
+    p.ability=num();p.item=num();
+    check(data.catalog.species[p.species]&&data.catalog.abilities[p.ability]&&data.catalog.items[p.item]!=null);
+    const n=byte();check(n>=1&&n<=4);
+    for(let j=0;j<n;j++){const m=num();check(data.moves[m]&&!p.moves.includes(m));p.moves.push(m);}
+  }
+  const count=num();check(count<=512);
+  for(let j=0;j<count;j++){
+    const name=word(), f=byte(), item=f&31,tm=f&128?num():0;
+    check(data.catalog.rewards[item]!=null&&(!tm||data.moves[tm]));
+    p.prizes.push({name,item,tm,itemDone:!!(f&32),tmDone:!!(f&64)});
+  }
+  if(flags&64)p.starter=num();
+  if(flags&128){
+    const n=num();check(n<=2048);
+    let v=0,k=0;
+    for(let j=0;j<n;j++){if(k<3){v|=byte()<<k;k+=8;}p.choices.push(v&7);v>>=3;k-=3;}
+  }
+  check(i===b.length&&encode(p)===code);
+  return p;
+}

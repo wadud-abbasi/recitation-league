@@ -1,0 +1,5 @@
+local-menu.png
+node_modules/
+.env
+*.xlsx
+*.csv

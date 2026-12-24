@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src 'self' data: https://play.pokemonshowdown.com/sprites/gen5ani/; style-src 'self'; connect-src 'self'"
+    />
+    <title>Recitation League</title>
+    <link
+      rel="preload"
+      href="vt323.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="entry.js"></script>
+  </head>
+  <body>
+    <main>
+      <div class="terminal">
+        <header>
+          <span class="info">Pokémon info</span><span id="mode">Report</span>
+        </header>
+        <div id="stage">
+          <section class="login">
+            <div class="roundel" aria-hidden="true"><i class="ball"></i></div>
+            <h1>Recitation League</h1>
+            <label for="token">Poke ID</label>
+            <textarea
+              rows="3"
+              id="token"
+              autocomplete="off"
+              spellcheck="false"
+            ></textarea>
+            <button class="go" id="open">Open Poke ID</button>
+          </section>
+        </div>
+        <div id="error" role="alert"></div>
+        <footer>
+          <div id="steps" aria-hidden="true">
+            <span data-page="Report" class="monitor"
+              ><svg viewBox="0 0 18 14">
+                <path d="M2 1h14v10H2zM5 13h8M4 4h10m-10 3h6" /></svg
+            ></span>
+            <span data-page="Stats" class="team"
+              ><svg viewBox="0 0 18 14">
+                <path d="M2 12V7h3v5zm5 0V2h3v10zm5 0V5h3v7z" /></svg
+            ></span>
+            <span data-page="Moves"
+              ><svg viewBox="0 0 18 14">
+                <path d="M10 1H7L3 8h5l-2 5 9-8H9z" /></svg
+            ></span>
+            <span data-page="Rewards"
+              ><svg viewBox="0 0 18 14">
+                <path d="M2 6V4l3-3h8l3 3v8H2zM2 6h14M9 5v4" /></svg
+            ></span>
+            <span data-page="Result"
+              ><svg viewBox="0 0 18 14">
+                <path d="M1 2h16v10H1zM1 2l8 6 8-6" /></svg
+            ></span>
+          </div>
+          <span id="status"></span
+          ><a href="credits.html" target="_blank" rel="noopener">Credits</a>
+        </footer>
+      </div>
+    </main>
+    <dialog id="prompt" aria-labelledby="question"></dialog>
+  </body>
+</html>
