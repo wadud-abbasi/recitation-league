@@ -1977,10 +1977,15 @@ move-pixels canvas, move-pixels img {
   border-left:7px solid #0eb8a7;
   box-shadow:inset 0 0 0 2px #7d8391;
 }
-/* Reserve the tallest description so hovering never shifts the move under the pointer. */
-#move-detail {display:grid}
-#move-detail > div {grid-area:1/1;min-width:0;visibility:hidden}
-#move-detail > div[data-visible] {visibility:visible}
+/* Do not propagate a scroll in a move picker into a pull-to-refresh. */
+html:has(#prompt[open]) {overscroll-behavior-y:none}
+#prompt[open] {overscroll-behavior-y:contain}
+#prompt .move-tile {touch-action:manipulation}
+#move-detail > div:not([data-visible]) {display:none}
+#move-detail .move-effect {min-height:2.5em}
+@media (max-width:460px) {
+  #move-detail .move-effect {min-height:3.5em}
+}
 .move-head {display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px}
 .move-head b {font-size:24px;font-weight:400}
 .move-head .type {padding:1px 4px;font-size:16px}

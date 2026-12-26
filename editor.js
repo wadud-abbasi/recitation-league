@@ -27,13 +27,35 @@ const esc = (x) =>
 const fmt = (n) => n.toLocaleString("en-US");
 watchSprites(document);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const wait = (ms) =>
-  new Promise((resolve) => setTimeout(resolve, reduced ? 0 : ms));
+const wait = ms => replay ? Promise.resolve() :
+  new Promise(resolve => setTimeout(resolve, reduced ? 0 : ms));
 const action = (id, text, cls = "") =>
   `<button class="${cls}" data-pick="${id}">${text}</button>`;
 let source, data, config, report, forms, abilities, items, natures, p, curve;
 let media;
 const answers = [];
+// On touch devices a discarded tab can reload after the ID fragment is gone.
+// Replay only decisions that match the rebuilt prompts. Never restore derived stats.
+const decisions = [];
+let replay = null;
+let recovering = false;
+function checkpoint(slot = null, preview = null) {
+  if (!recovering) return;
+  try {
+    history.replaceState({ training: { code: source.code, decisions, slot, preview } }, "");
+  } catch {
+    // Some webviews restrict or throttle history writes. Keep training in memory.
+    recovering = false;
+  }
+}
+function clearCheckpoint() {
+  recovering = false;
+  try {
+    if (history.state?.training) history.replaceState(null, "");
+  } catch {
+    // A restricted webview should still be able to display the result.
+  }
+}
 const dialog = $("prompt");
 const hideInfo = installDetails(
   () => ({ data, p, abilities, items, labels }),
@@ -69,6 +91,17 @@ function prompt(title, body, kind) {
   );
   dialog.dataset.kind = kind;
   dialog.innerHTML = `<div class="cap" id="question">${title}</div><div class="content">${body}</div>`;
+  const saved = replay?.decisions?.[decisions.length];
+  if (saved && saved.kind === kind && Number.isInteger(saved.pick) &&
+      dialog.querySelector(`[data-pick="${saved.pick}"], [data-slot="${saved.pick}"]`)) {
+    decisions.push(saved);
+    return Promise.resolve(saved.pick);
+  }
+  if (kind === "learn" || kind === "tm") {
+    recovering ||= navigator.maxTouchPoints > 0 || matchMedia("(max-width: 600px)").matches;
+  } else {
+    replay = null;
+  }
   dialog.showModal();
   dialog.focus();
   dialog.scrollTop = 0;
@@ -80,7 +113,10 @@ function prompt(title, body, kind) {
       const close = () => {
         hideInfo();
         dialog.close();
-        resolve(Number(target.dataset.pick));
+        const pick = Number(target.dataset.pick);
+        decisions.push({ kind, pick });
+        checkpoint();
+        resolve(pick);
       };
       if (kind === "chest" && !reduced) {
         openChest(dialog).finally(close);
@@ -109,7 +145,7 @@ function updateStats(animate) {
 }
 async function slide(end) {
   const start = p.exp;
-  if (!reduced && end > start) {
+  if (!reduced && !replay && end > start) {
     const duration = report.remaining > 40000 ? 275 : 475;
     await new Promise((done) => {
       const begin = performance.now();
@@ -135,29 +171,36 @@ function movePrompt(newMove) {
   const details = $("move-detail");
   const replace = $("replace");
   const tiles = dialog.querySelectorAll(".move-tile");
-  const descriptions = new Map();
+  // Keep just the current description in the DOM, even with a cached stylesheet.
+  const panel = document.createElement("div");
+  panel.setAttribute("data-visible", "");
+  details.replaceChildren(panel);
   let pinned = newMove;
   let visible;
 
   function preview(id) {
-    const next = descriptions.get(id);
-    if (next === visible) return;
-    visible?.removeAttribute("data-visible");
-    next.setAttribute("data-visible", "");
-    visible = next;
+    if (visible === id) return;
+    visible = id;
+    panel.replaceChildren(...moveDetails(data.moves[id]));
   }
 
+  function select(cell) {
+    for (const other of tiles) {
+      if (other.dataset.slot) other.setAttribute("aria-pressed", String(other === cell));
+    }
+    dialog.querySelector("h2").textContent = "Press again or choose Replace";
+    replace.disabled = false;
+    replace.dataset.pick = cell.dataset.slot;
+  }
   for (const cell of tiles) {
     const id = Number(cell.dataset.move);
-    const panel = document.createElement("div");
-    panel.append(...moveDetails(data.moves[id]));
-    details.append(panel);
-    descriptions.set(id, panel);
-
     cell.onpointerenter = e => {
       if (e.pointerType !== "touch") preview(id);
     };
-    cell.onpointerdown = () => preview(id);
+    cell.onpointerdown = e => {
+      if (e.pointerType === "touch") recovering = true;
+      preview(id);
+    };
     cell.onpointerleave = e => {
       if (e.pointerType !== "touch") preview(pinned);
     };
@@ -166,21 +209,21 @@ function movePrompt(newMove) {
     cell.onclick = event => {
       pinned = id;
       preview(id);
-      if (!cell.dataset.slot) return;
       if (cell.getAttribute("aria-pressed") === "true") {
         event.stopPropagation();
         replace.click();
         return;
       }
-      for (const other of tiles) {
-        if (other.dataset.slot) other.setAttribute("aria-pressed", String(other === cell));
-      }
-      dialog.querySelector("h2").textContent = "Press again or choose Replace";
-      replace.disabled = false;
-      replace.dataset.pick = cell.dataset.slot;
+      if (cell.dataset.slot) select(cell);
+      checkpoint(replace?.dataset.pick, pinned);
     };
   }
-  preview(newMove);
+  const selected = [...tiles].find(cell => cell.dataset.slot && cell.dataset.slot === replay?.slot);
+  if (selected) select(selected);
+  if ([...tiles].some(cell => Number(cell.dataset.move) === replay?.preview)) pinned = replay.preview;
+  replay = null;
+  preview(pinned);
+  checkpoint(replace?.dataset.pick, pinned);
 }
 async function learn(step) {
   const full = p.moves.length === 4;
@@ -200,7 +243,7 @@ async function learn(step) {
  <div class="move-detail" id="move-detail" aria-live="polite"></div>`,
     step.kind,
   );
-  movePrompt(step.v);
+  if (dialog.open) movePrompt(step.v);
   const choice = await decision;
   p.moves = choose(p.moves, step.v, choice);
   document.querySelector(".summary").innerHTML = moveList(data, p);
@@ -246,7 +289,7 @@ async function train() {
     draw(p.exp);
     const level = $("level");
     level.textContent = "Lv. " + p.level;
-    if (!reduced) levelUp(level);
+    if (!reduced && !replay) levelUp(level);
     updateStats(true);
     await wait(events[i]?.at === p.level || p.exp >= end ? 380 : 145);
   }
@@ -279,6 +322,7 @@ async function train() {
   await finish();
 }
 async function finish() {
+  clearCheckpoint();
   phase("Result");
   $("status").textContent = "Lv. " + p.level;
   const box = $("finish");
@@ -312,7 +356,9 @@ async function finish() {
     $("status").textContent="Email unavailable. Keep your New Poke ID.";
   }
 }
-export async function start(verified, settings, dex) {
+export async function start(verified, settings, dex, resume = null) {
+  replay = resume;
+  recovering = Boolean(resume);
   data = dex;
   config = settings;
   source=verified;
@@ -352,6 +398,7 @@ async function pickStarter() {
     `<input type="search" id="find-starter" placeholder="Search" aria-label="Search Pokémon"><div class="starters">${options}</div>`,
     "starter",
   );
+  if (!dialog.open) return choice;
   const search = $("find-starter");
   search.oninput = () => {
     for (const b of dialog.querySelectorAll(".starter"))

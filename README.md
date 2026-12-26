@@ -2,7 +2,7 @@
 
 Static student editor. Open the link in a coursework email or paste the supplied Poke ID. Complete training and send the result using Request ID Change. Your instructor checks each reply locally before saving it.
 
-IDs are readable and unsigned. Keep links private. They include an email prefix, course, progress and reward names. The page removes the fragment, keeps the session in memory, and stores no roster. The reply opens Gmail. Missing animations may request the species sprite from Pokémon Showdown.
+IDs are readable and unsigned. Keep links private. They include an email prefix, course, progress and reward names. The page strips the fragment and stores no roster. On phones and touch devices, starting a move choice temporarily puts the Poke ID and decisions in the current tab’s history entry so reloading it can resume the prompt. Browsers may restore this entry when restoring tabs. The editor clears that checkpoint when training finishes. It does not use localStorage, sessionStorage or a remote database. On a shared device, close the tab when done. Reopening the original link starts a fresh run. The reply opens Gmail. Missing animations may request the species sprite from Pokémon Showdown.
 
 Unclaimed IDs can include a maximum starting base stat total, a Basic only or Any stage rule, independent Legendary and Mythical permissions, and an optional list of allowed types. A dual-type starter needs one type in the list. Empty means all types. The workbook checks the same list when replaying the result. Older IDs without settings still open with the original list. The starter restrictions disappear from the returned ID and never limit later evolution.
 
