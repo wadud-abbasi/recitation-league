@@ -130,7 +130,7 @@ function moveBox(id, slot) {
   return `<div class="inspect">${moveTile(data.moves[id], id, slot ?? null)}</div>`;
 }
 
-// Previewing a slot never commits the choice. Only Replace carries a pick.
+// A second press on the same slot uses the normal Replace confirmation.
 function movePrompt(newMove) {
   const details = $("move-detail");
   const replace = $("replace");
@@ -147,9 +147,14 @@ function movePrompt(newMove) {
     cell.onpointerleave = () => preview(newMove);
     cell.onfocus = () => preview(id);
     cell.onblur = () => preview(newMove);
-    cell.onclick = () => {
-      preview(id);
-      if (!cell.dataset.slot) return;
+    cell.onclick = (event) => {
+      if (!cell.dataset.slot) return preview(id);
+      if (cell.getAttribute("aria-pressed") === "true") {
+        event.stopPropagation();
+        replace.click();
+        return;
+      }
+      preview(newMove);
       for (const other of tiles) {
         if (other.dataset.slot) other.setAttribute("aria-pressed", String(other === cell));
       }
