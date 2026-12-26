@@ -1809,7 +1809,7 @@ a:hover {
 :is(.tone-Normal,.tone-Dragon,.tone-Ice,.tone-Fairy,.tone-Fighting) .paint {
   transform:translateY(-50%) scaleY(-1) rotate(17deg);
 }
-.type-art {fill:var(--tone);width:62px;left:8px;opacity:.89;image-rendering:auto}
+.type-art {fill:var(--tone);width:62px;left:8px;opacity:.68;filter:saturate(.85);image-rendering:auto}
 .move-name,.move-flags,.move-facts {position:relative}
 .move-name {font-size:25px;overflow-wrap:anywhere;letter-spacing:-.25px}
 .move-flags {display:flex;align-items:center;gap:5px;padding-left:13px}
@@ -1829,7 +1829,7 @@ a:hover {
 @container (max-width:240px) {
   .move-face {padding:6px 14px 5px 29px}
   .move-face .paint {width:99px;left:-5px}
-  .type-art {width:52px;left:4px;opacity:.8}
+  .type-art {width:52px;left:4px;opacity:.6}
   .move-flags {padding-left:16px;gap:3px}
   .move-tile .move-flags .type {font-size:14px;padding:1px 3px}
   .move-flags .category-art {width:25px;height:17px}
