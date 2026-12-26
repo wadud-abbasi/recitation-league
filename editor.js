@@ -126,8 +126,8 @@ async function slide(end) {
   p.exp = end;
   await wait(70);
 }
-function moveBox(id, slot) {
-  return `<div class="inspect">${moveTile(data.moves[id], id, slot ?? null)}</div>`;
+function moveBox(id, slot, reward = false) {
+  return `<div class="inspect">${moveTile(data.moves[id], id, slot ?? null, reward)}</div>`;
 }
 
 // A second press on the same slot uses the normal Replace confirmation.
@@ -177,7 +177,7 @@ async function learn(step) {
     title,
     `<h2>${full ? "Which move will you replace?" : "Learn a new move?"}</h2>
  <div class="compare"><div class="slots">${current}</div>
- <div class="new"><h3>NEW MOVE</h3>${moveBox(step.v)}
+ <div class="new"><h3>NEW MOVE</h3>${moveBox(step.v, null, true)}
  <div class="decision">${full ? '<button id="replace" disabled>Replace</button>' : action(5, "Learn", "go")}${action(0, "Pass")}</div></div></div>
  <div class="move-detail" id="move-detail" aria-live="polite"></div>`,
     step.kind,

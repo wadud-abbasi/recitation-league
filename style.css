@@ -1140,7 +1140,7 @@ footer a {
   gap: 20px;
 }
 .slots {
-  gap: 5px;
+  gap: 4px;
 }
 .new {
   gap: 12px;
@@ -1782,7 +1782,7 @@ a:hover {
 .move-face {
   position:relative;
   display:grid;
-  grid-template-rows:auto 1fr auto;
+  grid-template-rows:auto 1fr;
   grid-template-columns:minmax(0,1fr);
   align-items:center;
   gap:0;
@@ -1791,9 +1791,9 @@ a:hover {
   --right:22px;
   margin:var(--edge);
   background:#374242;
-  min-height:calc(78px - 2 * var(--edge));
-  padding:calc(8px - var(--edge)) calc(var(--right) - var(--edge))
-          calc(8px - var(--edge)) calc(var(--left) - var(--edge));
+  min-height:calc(54px - 2 * var(--edge));
+  padding:calc(5px - var(--edge)) calc(var(--right) - var(--edge))
+          calc(5px - var(--edge)) calc(var(--left) - var(--edge));
   clip-path:var(--cut);
   text-shadow:1px 1px #17212b,-1px -1px #17212b,1px -1px #17212b,-1px 1px #17212b,0 2px #17212b;
 }
@@ -1813,10 +1813,18 @@ a:hover {
 :is(.tone-Normal,.tone-Dragon,.tone-Ice,.tone-Fairy,.tone-Fighting) .paint {
   transform:translateY(-50%) scaleY(-1) rotate(17deg);
 }
-.type-art {fill:var(--tone);width:62px;left:calc(8px - var(--edge));opacity:.68;filter:saturate(.85);image-rendering:auto}
-.move-name,.move-flags,.move-facts {position:relative}
-.move-name {font-size:25px;overflow-wrap:anywhere;letter-spacing:-.25px}
-.move-flags {display:flex;align-items:center;gap:5px;padding-left:13px}
+.type-art {fill:var(--tone);width:58px;left:calc(8px - var(--edge));opacity:.64;filter:saturate(.85);image-rendering:auto}
+.move-titles,.move-flags {position:relative;z-index:1}
+.move-titles {
+  align-self:end;
+  display:flex;
+  align-items:last baseline;
+  justify-content:space-between;
+  gap:6px;
+  min-width:0;
+}
+.move-name {font-size:25px;line-height:.96;overflow-wrap:anywhere;letter-spacing:-.25px}
+.move-flags {display:flex;align-items:center;gap:5px;padding-left:0}
 .move-tile .move-flags .type {font-size:16px;padding:1px 5px}
 .category-art {
   width:32px;
@@ -1829,15 +1837,15 @@ a:hover {
 }
 .category-art.Physical {background:#ae392a}
 .category-art.Special {background:#315aa5}
-.move-facts {font-size:19px;white-space:pre;justify-self:end;line-height:1}
+.move-facts {font-size:21px;white-space:nowrap;line-height:1}
 @container (max-width:240px) {
-  .move-face {--left:29px;--right:19px}
+  .move-face {--left:16px;--right:15px;min-height:calc(49px - 2 * var(--edge))}
   .move-face .paint {width:99px;left:calc(-5px - var(--edge))}
   .type-art {width:52px;left:calc(4px - var(--edge));opacity:.6}
   .move-flags {padding-left:16px;gap:3px}
   .move-tile .move-flags .type {font-size:14px;padding:1px 3px}
   .move-flags .category-art {width:25px;height:17px}
-  .move-name {font-size:21px;letter-spacing:-.45px}
+  .move-name {font-size:20px;letter-spacing:-.55px}
   .move-facts {font-size:17px;letter-spacing:-.2px}
 }
 @media(max-width:460px) {
@@ -1845,10 +1853,76 @@ a:hover {
   .compare .new {padding-inline:0}
 }
 @container (max-width:156px) {
-  .move-face {--left:17px;--right:17px}
+  .move-face {--left:14px;--right:14px}
   .move-flags {padding-left:12px}
-  .move-name {font-size:19px}
+  .move-name {font-size:17px;letter-spacing:-.65px}
   .move-facts {font-size:15px;letter-spacing:-.45px}
+}
+/* Keep the type to the left. Common moves have no rarity layers. */
+.move-tile[data-rarity="Epic"] {--split:50%;--rim:#b35bff}
+.move-tile[data-rarity="Rare"] {--split:65.5%;--rim:#ed3444}
+.move-tile:is([data-rarity="Rare"],[data-rarity="Epic"]):not(:focus-visible,.inspecting,[aria-pressed="true"],:hover)::before {
+  background:linear-gradient(to right,var(--tone) var(--split),var(--rim) calc(var(--split) + 21%));
+}
+move-pixels {
+  position:absolute;
+  inset:0 0 0 var(--split);
+  pointer-events:none;
+  mask-image:linear-gradient(90deg,transparent,black 38%);
+  animation:reveal-stars .85s ease-out both;
+}
+move-pixels canvas, move-pixels img {
+  display:block;
+  width:100%;
+  height:100%;
+  image-rendering:pixelated;
+}
+.move-mist {
+  inset:-15px -15px -15px var(--split);
+  z-index:-2;
+  mask-image:linear-gradient(90deg,transparent,black 24%);
+  animation-delay:.23s;
+}
+@keyframes reveal-stars {
+  from {opacity:0}
+  to {opacity:1}
+}
+.compare:has(.move-mist) .new {gap:18px;padding-block:12px}
+@media (min-width:601px) {
+  .compare:has(.move-mist) .new {padding-inline:12px}
+}
+@media (max-width:600px) {
+  .compare:has(.move-mist) .new {padding-inline:3px}
+  .move-mist {right:-9px}
+}
+.move-tile[data-rarity="Rare"] .move-titles > span {
+  background:linear-gradient(110deg,#ffca2b 35%,#ffdf69 45%,#fff 50%,#ffec78 55%,#ffce35 65%) 100% 0/310% 100%;
+  color:transparent;
+  background-clip:text;
+  text-shadow:none;
+  filter:drop-shadow(1px 1px #351b04) drop-shadow(-1px -1px #29160a) drop-shadow(0 1px #2d1105);
+  animation:move-gold 2.6s steps(30) infinite;
+}
+@keyframes move-gold {
+  0%,14% {background-position:100% 0}
+  82%,100% {background-position:0 0}
+}
+.move-tile[data-rarity="Epic"] .move-titles > span {
+  background:
+    radial-gradient(circle at 30% 49%,#fff 0 .7px,transparent 1px) 0 0/13px 11px,
+    linear-gradient(115deg,#060419 0%,#160943 12%,#36cde3 20%,#09051c 26% 39%,#ec64e8 50%,#0c0525 57%,#060419 75%,#42cfff 81%,#12092f 86%,#060419 100%) 0 0/160% 100%;
+  color:transparent;
+  background-clip:text;
+  text-shadow:none;
+  --outline:drop-shadow(1px 0 #cdb3ff) drop-shadow(-1px 0 #cdb3ff)
+    drop-shadow(0 -1px #cdb3ff) drop-shadow(0 1px #cdb3ff) drop-shadow(0 2px #100d30);
+  filter:var(--outline);
+  animation:move-cosmos 6s linear infinite;
+}
+@keyframes move-cosmos {
+  0% {background-position:0 0,0 0;filter:var(--outline) hue-rotate(0deg)}
+  50% {background-position:13px 0,100% 0;filter:var(--outline) hue-rotate(85deg)}
+  100% {background-position:26px 0,0 0;filter:var(--outline) hue-rotate(0deg)}
 }
 .move-tile:is(:focus-visible,.inspecting,[aria-pressed="true"]) {
   --edge:4px;
@@ -1873,8 +1947,12 @@ a:hover {
   --glow:#ffd843;
   z-index:3;
 }
-.move-tile[aria-pressed="true"] .move-face {
-  background:linear-gradient(#ffdc442b,#ffdc442b),#374242;
+.move-tile[aria-pressed="true"] .move-face::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:#ffdc442b;
+  pointer-events:none;
 }
 @keyframes aura {
   0%,100% {filter:drop-shadow(0 0 2px var(--glow))}

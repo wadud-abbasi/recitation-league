@@ -14,6 +14,14 @@ async function inline(path) {
 export async function snapshot() {
   const tile=document.querySelector(".screens");
   const clone=tile.cloneNode(true);
+  // Canvas pixels are not copied by cloneNode or serialized by foreignObject.
+  const layers = tile.querySelectorAll("move-pixels canvas");
+  clone.querySelectorAll("move-pixels canvas").forEach((copy, index) => {
+    const still = new Image();
+    still.alt = "";
+    still.src = layers[index].toDataURL();
+    copy.replaceWith(still);
+  });
   const width=tile.offsetWidth,height=tile.offsetHeight;
   const [rules,font]=await Promise.all([fetch("./style.css").then(r=>r.text()),inline("./vt323.woff2")]);
   await Promise.all([...clone.querySelectorAll("img")].map(async img=>{

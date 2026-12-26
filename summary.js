@@ -1,6 +1,7 @@
 import { glyph } from "./icons.js";
 import { statMeter } from "./effects.js";
-import { typeArt, categoryArt, moveMetrics, splash } from "./move-art.js";
+import "./rarity.js";
+import { typeArt, categoryArt, splash } from "./move-art.js";
 const esc = (x) =>
   String(x)
     .replaceAll("&", "&amp;")
@@ -10,16 +11,22 @@ const esc = (x) =>
 const fmt = (n) => n.toLocaleString("en-US");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const badge = (type) => `<span class="type ${esc(type)}">${esc(type)}</span>`;
-export function moveTile(m, id, slot = undefined) {
+export function moveTile(m, id, slot = undefined, reward = false) {
+  const rarity = m.rarity === "Rare" || m.rarity === "Epic" ? m.rarity : "Common";
+  const decorated = rarity !== "Common";
+  const pixels = layer => `<move-pixels aria-hidden="true" class="move-${layer}"></move-pixels>`;
   const choice = Number.isInteger(slot);
   const tag = choice ? "button" : "span";
   const attrs = choice ? `data-slot="${slot}" aria-pressed="false"`
     : slot === null ? "" : `data-info="move:${id}"`;
-  return `<${tag} tabindex="0" class="move-tile tone-${esc(m.type)}" data-move="${id}" ${attrs}>
-    <span class="move-face">${splash}${typeArt(m.type)}
+  return `<${tag} tabindex="0" class="move-tile tone-${esc(m.type)}" data-move="${id}" data-rarity="${rarity}" ${attrs}>
+    ${reward && decorated ? pixels("mist") : ""}
+    <span class="move-face">${splash}${typeArt(m.type)}${decorated ? pixels("sky") : ""}
       <span class="move-flags">${badge(m.type)}${categoryArt(m.category).outerHTML}</span>
-      <span class="move-name">${esc(m.name)}</span>
-      <span class="move-facts">${moveMetrics(m)}</span>
+      <span class="move-titles">
+        <span class="move-name">${esc(m.name)}</span>
+        ${decorated ? `<span class="move-facts">${rarity}</span>` : ""}
+      </span>
     </span></${tag}>`;
 }
 export const labels = [

@@ -6,7 +6,9 @@ IDs are readable and unsigned. Keep links private. They include an email prefix,
 
 Unclaimed IDs can include a maximum starting base stat total, a Basic only or Any stage rule, independent Legendary and Mythical permissions, and an optional list of allowed types. A dual-type starter needs one type in the list. Empty means all types. The workbook checks the same list when replaying the result. Older IDs without settings still open with the original list. The starter restrictions disappear from the returned ID and never limit later evolution.
 
-For a full moveset, select a slot and press the highlighted move again or press Replace. Selecting another move changes the highlight. Pass keeps the current moves. The lower panel starts with the proposed move and also explains the other moves on hover, focus or touch. Reduced motion disables pulsing outlines and the request button animation.
+For a full moveset, select a slot and press the highlighted move again or press Replace. Selecting another move changes the highlight. Pass keeps the current moves. The lower panel starts with the proposed move and also explains the other moves on hover, focus or touch. Reduced motion also freezes the star field, mist, shimmer, pulsing outlines and request button.
+
+Move rarity is a display hint for doubles play. Each entry in `data.json` carries a `rarity` of `Common`, `Rare` or `Epic`. Common moves keep the type artwork and name. Rare and Epic show a label on the bottom right. Only newly offered Rare and Epic moves have a mist border and five-square sparkles. Power and accuracy remain in the detail panel. Ratings have no effect on IDs, learnsets, reward odds or validation.
 
 The bundled data uses PokéAPI level and machine lists closest to Generation VIII and Pokémon Showdown metadata. The course uses level 36 for trades and 30 for other special evolutions without a minimum level. Branch selection is repeatable per student and family. See credits.html for attribution.
 
