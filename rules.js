@@ -1,3 +1,4 @@
+import { starterKeys } from "./starters.js";
 import {check,encode,decode} from "./codec.js";
 import {choose,stats} from "./journey.js";
 export function branch(seed,n){
@@ -9,7 +10,8 @@ export function view(s,d,starter=null){
   const keys=Object.values(d.catalog.species), abilities=Object.values(d.catalog.abilities);
   const p=structuredClone(s);
   if(p.species===1023){
-    check(starter!=null && Object.hasOwn(d.starters,keys[starter]));
+    check(Number.isInteger(starter) && starterKeys(d,p.starterRules).includes(keys[starter]));
+    delete p.starterRules;
     p.species=starter;p.starter=starter;
     const form=d.species[keys[starter]];
     p.ability=abilities.indexOf(form.abilities[0]);

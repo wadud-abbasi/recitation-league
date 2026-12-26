@@ -1,5 +1,6 @@
 import { spriteTag, watchSprites } from "./sprites.js";
 import { view, play } from "./rules.js";
+import { starterKeys } from "./starters.js";
 import { loadMedia } from "./media.js";
 import { levelUp } from "./effects.js";
 import {
@@ -8,9 +9,9 @@ import {
   updateMeters,
   moveList,
   labels,
-  moveCell,
+  moveTile,
 } from "./summary.js";
-import { installDetails } from "./info.js";
+import { installDetails, moveDetails } from "./info.js";
 import { request } from "./token.js";
 import { snapshot } from "./snapshot.js";
 import { choose, stats, rewards } from "./journey.js";
@@ -126,9 +127,37 @@ async function slide(end) {
   await wait(70);
 }
 function moveBox(id, slot) {
-  const m = data.moves[id];
-  const tag = slot ? "button" : "div";
-  return `<div class="inspect"><${tag} class="slot" tabindex="0" data-info="move:${id}" ${slot ? `data-pick="${slot}"` : ""}>${moveCell(m)}</${tag}></div>`;
+  return `<div class="inspect">${moveTile(data.moves[id], id, slot ?? null)}</div>`;
+}
+
+// Previewing a slot never commits the choice. Only Replace carries a pick.
+function movePrompt(newMove) {
+  const details = $("move-detail");
+  const replace = $("replace");
+  const tiles = dialog.querySelectorAll(".move-tile");
+  let shown;
+  function preview(id) {
+    if (shown === id) return;
+    shown = id;
+    details.replaceChildren(...moveDetails(data.moves[id]));
+  }
+  for (const cell of tiles) {
+    const id = Number(cell.dataset.move);
+    cell.onpointerenter = e => { if (e.pointerType === "mouse") preview(id); };
+    cell.onpointerleave = () => preview(newMove);
+    cell.onfocus = () => preview(id);
+    cell.onblur = () => preview(newMove);
+    cell.onclick = () => {
+      preview(id);
+      if (!cell.dataset.slot) return;
+      for (const other of tiles) {
+        if (other.dataset.slot) other.setAttribute("aria-pressed", String(other === cell));
+      }
+      replace.disabled = false;
+      replace.dataset.pick = cell.dataset.slot;
+    };
+  }
+  preview(newMove);
 }
 async function learn(step) {
   const full = p.moves.length === 4;
@@ -139,13 +168,17 @@ async function learn(step) {
     step.kind === "tm"
       ? `${esc(step.at)}<span>TM</span>`
       : `${esc(p.form.name)}<span>Lv. ${p.level}</span>`;
-  const choice = await prompt(
+  const decision = prompt(
     title,
     `<h2>${full ? "Which move will you replace?" : "Learn a new move?"}</h2>
  <div class="compare"><div class="slots">${current}</div>
- <div class="new"><h3>NEW MOVE</h3>${moveBox(step.v)}${full ? "" : action(5, "Learn", "go")}${action(0, "Pass")}</div></div>`,
+ <div class="new"><h3>NEW MOVE</h3>${moveBox(step.v)}
+ <div class="decision">${full ? '<button id="replace" disabled>Replace</button>' : action(5, "Learn", "go")}${action(0, "Pass")}</div></div></div>
+ <div class="move-detail" id="move-detail" aria-live="polite"></div>`,
     step.kind,
   );
+  movePrompt(step.v);
+  const choice = await decision;
   p.moves = choose(p.moves, step.v, choice);
   document.querySelector(".summary").innerHTML = moveList(data, p);
   answers.push(choice);
@@ -279,7 +312,9 @@ export async function start(verified, settings, dex) {
   } else await train();
 }
 async function pickStarter() {
-  const options = Object.keys(data.starters)
+  const available = starterKeys(data, source.starterRules);
+  if (!available.length) throw Error("No eligible starters. Ask your instructor for an updated Poke ID.");
+  const options = available
     .map((k) => {
       const name = esc(data.species[k].name);
       return action(

@@ -36,22 +36,26 @@ const image = (width, height, body) =>
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}</svg>`,
   );
-const cache = new Map();
+export const splash = `<svg aria-hidden="true" class="paint" viewBox="0 0 150 100">
+<path d="M14 19C24 22 30 29 35 22C39 18 23 5 31 3C39 0 36 18 47 16C52 15 51 9 54 9C59 9 54 17 61 18C70 20 77 4 82 8C88 13 68 21 72 27C75 33 92 19 94 24C96 29 78 30 81 36C83 41 92 34 96 39C100 45 86 44 86 48C86 54 116 52 115 58C115 64 92 55 87 58C78 63 94 70 88 74C84 76 78 66 74 71C68 78 93 91 86 96C80 100 72 78 65 79C59 80 66 88 61 90C56 92 58 77 50 81C45 83 44 96 38 94C32 91 41 83 37 79C31 74 19 91 15 85C11 79 28 72 22 66C18 62 11 71 7 65C3 58 23 60 17 54C13 49 0 53 1 46C2 41 14 47 17 42C21 36 7 33 9 30C11 26 18 34 22 31C26 27 10 24 14 19Z"/>
+<g>
+<circle cx="119" cy="69" r="1.6"/><circle cx="121" cy="83" r="2"/><circle cx="132" cy="79" r=".8"/><circle cx="113" cy="77" r="1.25"/><circle cx="117" cy="29" r="1.2"/><circle cx="131" cy="16" r="2"/><circle cx="101" cy="12" r=".8"/>
+<circle cx="23" cy="12" r="2.7"/><circle cx="16" cy="8" r="1.2"/><circle cx="65" cy="7" r="2.4"/><circle cx="92" cy="4" r="1.4"/><circle cx="92" cy="16" r="2.4"/>
+<circle cx="106" cy="20" r="3.7"/><circle cx="114" cy="16" r="1.3"/><circle cx="99" cy="31" r="1.5"/><circle cx="105" cy="43" r="2.5"/><circle cx="118" cy="39" r="1.2"/>
+<circle cx="125" cy="60" r="3.3"/><circle cx="139" cy="62" r="1.4"/><circle cx="106" cy="67" r="1.3"/><circle cx="103" cy="82" r="3.7"/><circle cx="113" cy="88" r="1.4"/><circle cx="95" cy="88" r="1.6"/><circle cx="70" cy="91" r="2.1"/><circle cx="26" cy="90" r="2.1"/><circle cx="10" cy="75" r="1.8"/><circle cx="8" cy="37" r="1.3"/>
+<path d="M65 23C71 21 84 10 88 6Q91 2 94 5Q96 9 90 10Q79 12 65 23M76 62Q84 67 94 69C100 70 99 75 96 75Q93 75 91 72Z"/>
+</g></svg>`;
+
+export function moveMetrics(m) {
+  const power = m.category === "Status" || !m.power ? "—" : m.power;
+  const accuracy = typeof m.accuracy === "number" ? m.accuracy + "%" : "—";
+  return `PWR ${power}  ACC ${accuracy}`;
+}
 export function typeArt(type) {
   if (!Object.hasOwn(shapes, type)) return "";
-  if (!cache.has(type)) {
-    cache.set(
-      type,
-      image(
-        24,
-        24,
-        `<path fill="#e4f3ef" fill-rule="evenodd" d="${shapes[type]}"/>`,
-      ),
-    );
-  }
-  return `<img alt="" class="type-art" src="${cache.get(type)}">`;
+  return `<svg class="type-art" aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${shapes[type]}"/></svg>`;
 }
-// Move classes share a dark backing for contrast on the light information panel.
+// Colored adaptations of the category symbols from the supplied interface.
 const categories = {
   Physical:
     '<path d="M1 8l7-2-2-5 6 3 3-4 2 5 9-3-5 5 6 4-8-1 2 5-6-3-4 4-1-5-7 3 4-5zM11 6l4-2 2 3 3 1-4 1-2 3-2-3-4-1z" fill-rule="evenodd"/>',
@@ -62,9 +66,10 @@ const categories = {
 };
 export function categoryArt(category) {
   const img = document.createElement("img");
-  img.className = "category-art";
+  img.className = "category-art " + category;
   img.alt = category;
   img.title = category;
-  img.src = image(28, 16, `<g fill="#e4f3ef">${categories[category]}</g>`);
+  const ink = category === "Physical" ? "#ffe266" : "#f2f6ff";
+  img.src = image(28, 16, `<g fill="${ink}">${categories[category]}</g>`);
   return img;
 }

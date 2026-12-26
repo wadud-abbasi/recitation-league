@@ -1,6 +1,6 @@
 import { glyph } from "./icons.js";
 import { statMeter } from "./effects.js";
-import { typeArt, categoryArt } from "./move-art.js";
+import { typeArt, categoryArt, moveMetrics, splash } from "./move-art.js";
 const esc = (x) =>
   String(x)
     .replaceAll("&", "&amp;")
@@ -10,10 +10,17 @@ const esc = (x) =>
 const fmt = (n) => n.toLocaleString("en-US");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const badge = (type) => `<span class="type ${esc(type)}">${esc(type)}</span>`;
-export function moveCell(m) {
-  const power = m.category === "Status" || !m.power ? "—" : m.power;
-  const accuracy = typeof m.accuracy === "number" ? m.accuracy + "%" : "—";
-  return `<b>${typeArt(m.type)}<span class="move-flags">${badge(m.type)}${categoryArt(m.category).outerHTML}</span><span class="move-name">${esc(m.name)}</span></b><span class="move-facts"><span aria-label="Power ${power}">PWR <strong>${power}</strong></span><span aria-label="Accuracy ${accuracy}">ACC <strong>${accuracy}</strong></span></span>`;
+export function moveTile(m, id, slot = undefined) {
+  const choice = Number.isInteger(slot);
+  const tag = choice ? "button" : "span";
+  const attrs = choice ? `data-slot="${slot}" aria-pressed="false"`
+    : slot === null ? "" : `data-info="move:${id}"`;
+  return `<${tag} tabindex="0" class="move-tile tone-${esc(m.type)}" data-move="${id}" ${attrs}>
+    <span class="move-face">${splash}${typeArt(m.type)}
+      <span class="move-flags">${badge(m.type)}${categoryArt(m.category).outerHTML}</span>
+      <span class="move-name">${esc(m.name)}</span>
+      <span class="move-facts">${moveMetrics(m)}</span>
+    </span></${tag}>`;
 }
 export const labels = [
   "HP",
@@ -53,7 +60,7 @@ export function moveList(data, p) {
   return Array.from({ length: 4 }, (_, i) => {
     const m = data.moves[p.moves[i]];
     return m
-      ? `<span tabindex="0" data-info="move:${p.moves[i]}">${moveCell(m)}</span>`
+      ? moveTile(m, p.moves[i])
       : `<span class="empty" aria-label="Empty slot"></span>`;
   }).join("");
 }

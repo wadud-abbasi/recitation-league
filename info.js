@@ -1,4 +1,4 @@
-import { categoryArt } from "./move-art.js";
+import { moveMetrics, categoryArt } from "./move-art.js";
 // Populate the slide-out from the already loaded USUM bundle. No network or storage.
 const statDescriptions = [
   "Health points. Damage lowers HP. At zero HP the Pokémon faints.",
@@ -15,17 +15,37 @@ const names = {
   spd: "Special Defense",
   spe: "Speed",
 };
-export function lookup(key, { data, p, abilities, items, labels }) {
-  const [kind, index] = key.split(":");
-  if (kind === "move") {
-    const m = data.moves[index];
-    const effect =
-      m.description === "No additional effect." && m.power
+function moveEffect(m) {
+  return m.description === "No additional effect." && m.power
         ? m.category === "Physical"
           ? "Deals damage using Attack against the target’s Defense."
           : "Deals damage using Special Attack against the target’s Special Defense."
         : m.description;
-    return [m.name, effect, [m.type], m.category];
+}
+
+export function moveDetails(m) {
+  const head = document.createElement("div");
+  head.className = "move-head";
+  const title = document.createElement("b");
+  title.textContent = m.name;
+  const flag = document.createElement("span");
+  flag.classList.add("type",m.type);
+  flag.textContent = m.type;
+  const values = document.createElement("span");
+  values.className = "move-metrics";
+  values.textContent = moveMetrics(m);
+  head.append(title,flag,categoryArt(m.category),values);
+  const text = document.createElement("div");
+  text.className = "move-effect";
+  text.textContent = moveEffect(m);
+  return [head,text];
+}
+
+export function lookup(key, { data, p, abilities, items, labels }) {
+  const [kind, index] = key.split(":");
+  if (kind === "move") {
+    const m = data.moves[index];
+    return [m.name, moveEffect(m), [m.type], m.category];
   }
   if (kind === "stat") return [labels[index], statDescriptions[index]];
   if (kind === "ability")
@@ -85,22 +105,26 @@ export function installDetails(getState, dialog) {
     if (!el || el === current) return;
     hide();
     current = el;
-    const [title, text, facts = [], category] = lookup(
-      el.dataset.info,
-      getState(),
-    );
-    const heading = document.createElement("b");
-    heading.textContent = title;
-    const desc = document.createElement("div");
-    desc.textContent = text;
-    const chips = facts.map((f) => {
-      const chip = document.createElement("span");
-      chip.textContent = f;
-      chip.classList.add("type", f);
-      return chip;
-    });
-    if (category) chips.push(categoryArt(category));
-    tip.replaceChildren(heading, ...chips, desc);
+    const state = getState();
+    const key = el.dataset.info;
+    const move = key.startsWith("move:");
+    if (move) {
+      tip.replaceChildren(...moveDetails(state.data.moves[key.split(":")[1]]));
+    } else {
+      const [title, text, facts = []] = lookup(key, state);
+      const heading = document.createElement("b");
+      heading.textContent = title;
+      const desc = document.createElement("div");
+      desc.textContent = text;
+      const chips = facts.map((f) => {
+        const chip = document.createElement("span");
+        chip.textContent = f;
+        chip.classList.add("type", f);
+        return chip;
+      });
+      tip.replaceChildren(heading, ...chips, desc);
+    }
+    tip.classList.toggle("move-detail",move);
     (dialog.open ? dialog : document.body).append(tip);
     tip.showPopover?.();
     current.classList.add("inspecting");
@@ -127,10 +151,10 @@ export function installDetails(getState, dialog) {
     tip.style.left = left + "px";
     tip.style.top =
       Math.max(6, Math.min(innerHeight - tip.offsetHeight - 6, top)) + "px";
-    tip.className =
+    tip.className = (move ? "move-detail " : "") + (
       el.getBoundingClientRect().left > innerWidth / 2
         ? "from-right"
-        : "from-left";
+        : "from-left");
   }
   const entry = (e) => e.target.closest?.("[data-info]");
   document.addEventListener("pointermove", (e) => {
@@ -151,30 +175,10 @@ export function installDetails(getState, dialog) {
   document.addEventListener("focusout", (e) => {
     if (current && current.contains(e.target)) hide();
   });
-  let inspected = null;
-  // First touch on a replacement previews it. A second touch selects that slot.
-  dialog.addEventListener(
-    "click",
-    (e) => {
-      if (inspected && entry(e) === inspected) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-      }
-      inspected = null;
-    },
-    true,
-  );
   document.addEventListener("pointerdown", (e) => {
     const target = entry(e);
-    inspected = null;
     if (!target) hide();
-    else if (target.matches("[data-pick]") && e.pointerType !== "mouse") {
-      if (current !== target) {
-        show(target);
-        inspected = target;
-      }
-    } else if (e.pointerType !== "mouse")
-      current === target ? hide() : show(target);
+    else if (e.pointerType !== "mouse") current === target ? hide() : show(target);
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") hide();

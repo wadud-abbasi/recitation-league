@@ -2,8 +2,22 @@
 const utf8 = new TextEncoder(), text = new TextDecoder("utf-8",{fatal:true});
 const defaults = [31,31,31,31,31,31,0,0,0,0,0,0];
 export function check(ok){if(!ok) throw Error("Invalid Poke ID or unavailable choice.");}
-export function blank(owner, course, data) {
-  return {owner,course,species:1023,nature:Object.values(data.catalog.natures).indexOf("Hardy"),
+// Fixed order for the optional type bitmask. Never derive wire indexes from the menu.
+export const starterTypes = Object.freeze([
+  "Bug","Dark","Dragon","Electric","Fairy","Fighting","Fire","Flying","Ghost",
+  "Grass","Ground","Ice","Normal","Poison","Psychic","Rock","Steel","Water"
+]);
+export const starterDefaults = Object.freeze({
+  maxBaseTotal:400, basicOnly:true, legendary:false, mythical:false, allowedTypes:Object.freeze([])
+});
+function ruleBits(rules) {
+  const {maxBaseTotal,basicOnly,legendary,mythical}=rules;
+  check(Number.isInteger(maxBaseTotal) && maxBaseTotal>=1 && maxBaseTotal<=1023);
+  check([basicOnly,legendary,mythical].every(x=>typeof x==="boolean"));
+  return maxBaseTotal*8 + Number(basicOnly) + 2*Number(legendary) + 4*Number(mythical);
+}
+export function blank(owner, course, data, starterRules = starterDefaults) {
+  return {owner,course,starterRules,species:1023,nature:Object.values(data.catalog.natures).indexOf("Hardy"),
     ability:0,item:0,moves:[],genes:defaults,xp:0,xp_total:0,prizes:[],choices:[],starter:null};
 }
 export function encode(p){
@@ -40,6 +54,14 @@ export function encode(p){
     }
     if(n)bytes.push(v);
   }
+  // Null forms alone carry a starter policy. No suffix means a legacy ID.
+  if (p.starterRules) {
+    check(p.species===1023);
+    num(ruleBits(p.starterRules));
+    const types=p.starterRules.allowedTypes??[];
+    check(Array.isArray(types)&&types.every(type=>starterTypes.includes(type)));
+    if(types.length) num(types.reduce((mask,type)=>mask | (1<<starterTypes.indexOf(type)),0));
+  }
   check(bytes.length<=6000);
   return btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"")+"~"+p.owner;
 }
@@ -51,7 +73,7 @@ export function decode(code,data){
   function byte(){check(i<b.length);return b[i++];}
   function num(){let n=0;for(let j=0;j<5;j++){const x=byte();n+=(x&127)*2**(7*j);if(x<128)return n;}check(false);}
   function word(){const n=num();check(n>0&&n<=1024&&i+n<=b.length);i+=n;return text.decode(b.slice(i-n,i));}
-  const p=blank(owner,word(),data);
+  const p=blank(owner,word(),data,null);
   p.species=num();p.xp=num();p.xp_total=num();
   const flags=byte();p.nature=flags&31;
   check(data.catalog.natures[p.nature]);
@@ -73,6 +95,13 @@ export function decode(code,data){
     const n=num();check(n<=2048);
     let v=0,k=0;
     for(let j=0;j<n;j++){if(k<3){v|=byte()<<k;k+=8;}p.choices.push(v&7);v>>=3;k-=3;}
+  }
+  if(p.species===1023 && i<b.length){
+    const rules=num();
+    const mask=i<b.length?num():0;
+    check(mask<2**starterTypes.length);
+    p.starterRules={maxBaseTotal:Math.floor(rules/8), basicOnly:!!(rules&1), legendary:!!(rules&2), mythical:!!(rules&4),
+      allowedTypes:starterTypes.filter((_,index)=>mask & (1<<index))};
   }
   check(i===b.length&&encode(p)===code);
   return p;
