@@ -130,34 +130,52 @@ function moveBox(id, slot, reward = false) {
   return `<div class="inspect">${moveTile(data.moves[id], id, slot ?? null, reward)}</div>`;
 }
 
-// A second press on the same slot uses the normal Replace confirmation.
+// Keep the last pressed move visible between hover and keyboard previews.
 function movePrompt(newMove) {
   const details = $("move-detail");
   const replace = $("replace");
   const tiles = dialog.querySelectorAll(".move-tile");
-  let shown;
+  const descriptions = new Map();
+  let pinned = newMove;
+  let visible;
+
   function preview(id) {
-    if (shown === id) return;
-    shown = id;
-    details.replaceChildren(...moveDetails(data.moves[id]));
+    const next = descriptions.get(id);
+    if (next === visible) return;
+    visible?.removeAttribute("data-visible");
+    next.setAttribute("data-visible", "");
+    visible = next;
   }
+
   for (const cell of tiles) {
     const id = Number(cell.dataset.move);
-    cell.onpointerenter = e => { if (e.pointerType === "mouse") preview(id); };
-    cell.onpointerleave = () => preview(newMove);
+    const panel = document.createElement("div");
+    panel.append(...moveDetails(data.moves[id]));
+    details.append(panel);
+    descriptions.set(id, panel);
+
+    cell.onpointerenter = e => {
+      if (e.pointerType !== "touch") preview(id);
+    };
+    cell.onpointerdown = () => preview(id);
+    cell.onpointerleave = e => {
+      if (e.pointerType !== "touch") preview(pinned);
+    };
     cell.onfocus = () => preview(id);
-    cell.onblur = () => preview(newMove);
-    cell.onclick = (event) => {
-      if (!cell.dataset.slot) return preview(id);
+    cell.onblur = () => preview(pinned);
+    cell.onclick = event => {
+      pinned = id;
+      preview(id);
+      if (!cell.dataset.slot) return;
       if (cell.getAttribute("aria-pressed") === "true") {
         event.stopPropagation();
         replace.click();
         return;
       }
-      preview(newMove);
       for (const other of tiles) {
         if (other.dataset.slot) other.setAttribute("aria-pressed", String(other === cell));
       }
+      dialog.querySelector("h2").textContent = "Press again or choose Replace";
       replace.disabled = false;
       replace.dataset.pick = cell.dataset.slot;
     };
