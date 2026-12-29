@@ -1,0 +1,43 @@
+# Recitation League student guide
+
+Recitation League is an optional Pokémon activity. Your recitation work earns experience points (XP) that you can use to train Pokémon. If you only want to review your graded work, you can skip the League section of the email.
+
+## 1. Open the latest coursework email
+
+Below your instructor’s signature, press **Claim XP** beside the Pokémon you want to train. A question mark means you can choose a starter. Each button opens a different Pokémon, so work through them one at a time.
+
+![Three example rows in a coursework email, each with its own XP button](guide/claims.png)
+
+The number on the button is the XP available when the email was prepared. For example, a Pokémon with 17,500 XP and a total allowance of 18,750 XP has **1,250 XP** left to claim. Pokémon share your course allowance and can have different amounts left. Each species can also reach a different level at the same XP.
+
+## 2. Pick a starter if prompted
+
+Use the search box to narrow the list, then tap the Pokémon you want. If you already chose one, the link opens that Pokémon directly.
+
+![The starter search shows Charmander and Chimchar for the search term char](guide/choose.png)
+
+## 3. Train your Pokémon
+
+As XP is applied, your Pokémon may level up, evolve or learn moves. Tap a move to see what it does. You can also hover over it with a mouse.
+
+- With a free move slot, choose **Learn** or **Pass**.
+- With four moves, tap the move you want to forget. Check the highlighted choice, then tap it again or press **Replace**. **Pass** keeps your current moves.
+- If a reward chest appears, open it. You can equip an item, swap a held item or pass. A TM offers another move choice.
+
+![Scratch is highlighted for replacement with Dragon Breath. The lower panel explains Scratch.](guide/moves.png)
+
+## 4. Send your result to save it
+
+On the result screen, press **Request ID Change**. Gmail opens a draft with your previous and new IDs. Leave both IDs in the message and press **Send**. Your instructor’s manager checks the result before saving the change. Repeat these steps for any other Pokémon you want to train.
+
+![Example result with a New Poke ID, the Request ID Change button and Save tile](guide/result.png)
+
+**Save tile** downloads a picture for you. You still need to send the request to update your course record.
+
+## If you get stuck
+
+- **The button says 0 XP.** You can still open the link to choose a starter or check for pending rewards. If nothing changed, there is no update to send.
+- **Gmail did not open.** Reply to your instructor privately. Include the original ID from the end of the claim link (everything after `#`) labeled `Previous ID:` and the result labeled `New Request ID:`.
+- **The link is out of date.** Open the most recent coursework email. If it still does not work, ask your instructor for a fresh link.
+
+Keep your personal links and IDs private. Anyone with a current link can open your Pokémon and propose a change. The screenshots here use a practice account.

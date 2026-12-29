@@ -16,7 +16,10 @@ export function view(s,d,starter=null){
     const form=d.species[keys[starter]];
     p.ability=abilities.indexOf(form.abilities[0]);
     p.moves=[...new Set([1,2,3,4,5].flatMap(l=>form.learn[l]||[]))].slice(-4);
-    p.xp=d.curves[form.growth][5];p.xp_total+=p.xp;
+    // A pending partner can already have the shared starter allowance.
+    const start=d.curves[form.growth][5];
+    p.xp_total+=Math.max(0,start-p.xp);
+    p.xp=start;
   }
   let key=keys[p.species], form=d.species[key];
   const curve=d.curves[form.growth],level=curve.findLastIndex(x=>x<=p.xp);
