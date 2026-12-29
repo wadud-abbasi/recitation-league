@@ -34,6 +34,14 @@ On the result screen, press **Request ID Change**. Gmail opens a draft with your
 
 **Save tile** downloads a picture for you. You still need to send the request to update your course record.
 
+## How class battles work
+
+Once your instructor accepts your ID change, the next class simulation can use your Pokémon’s saved level, moves, ability and held item. If you train more than one Pokémon, send a separate request for each one.
+
+Two Pokémon battle side by side. An automated trainer chooses their moves and switches together. For example, one partner might use Protect while the other uses Earthquake, which can hit teammates too. The trainer can make mistakes.
+
+Battle results don’t affect your grades or XP. You don’t need to be online during a tournament.
+
 ## If you get stuck
 
 - **The button says 0 XP.** You can still open the link to choose a starter or check for pending rewards. If nothing changed, there is no update to send.
