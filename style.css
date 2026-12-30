@@ -1954,7 +1954,6 @@ move-pixels canvas, move-pixels img {
   50% {background-position:13px 0,100% 0;filter:var(--outline) hue-rotate(85deg)}
   100% {background-position:26px 0,0 0;filter:var(--outline) hue-rotate(0deg)}
 }
-.replaced .move-tile,
 .move-tile:is(:focus-visible,.inspecting,[aria-pressed="true"]) {
   --edge:4px;
   --line:color-mix(in srgb,var(--tone) 65%,white);
@@ -1972,14 +1971,12 @@ move-pixels canvas, move-pixels img {
     animation:aura 1.45s ease-in-out infinite;
   }
 }
-.replaced .move-tile,
 .move-tile[aria-pressed="true"] {
   --edge:5px;
   --line:#ffe362;
   --glow:#ffd843;
   z-index:3;
 }
-.replaced .move-tile .move-face::after,
 .move-tile[aria-pressed="true"] .move-face::after {
   content:"";
   position:absolute;

@@ -1,6 +1,7 @@
 import { spriteTag, watchSprites } from "./sprites.js";
-import { view, play } from "./rules.js?v=rolls-2";
-import {resolvePrize,applyPrize,vitamins,pendingRolls} from "./rewards.js";
+import { view, play } from "./rules.js?v=choices-3";
+import {encode} from "./codec.js?v=compact-3";
+import {resolvePrize,applyPrize,vitamins,pendingRolls,needsChoice} from "./rewards.js?v=choices-3";
 import {glyph} from "./icons.js";
 import { starterKeys } from "./starters.js";
 import { loadMedia } from "./media.js?v=rolls-2";
@@ -13,7 +14,7 @@ import {
   labels,
   moveTile,
 } from "./summary.js";
-import { installDetails, moveDetails, lookup, scrollDescriptions } from "./info.js?v=attack-icons-1";
+import { installDetails, moveDetails, lookup, scrollDescriptions } from "./info.js?v=choices-3";
 import { request } from "./token.js";
 import { snapshot } from "./snapshot.js";
 import { choose, stats, rewards } from "./journey.js";
@@ -41,11 +42,10 @@ const answers = [];
 const decisions = [];
 let replay = null;
 let recovering = false;
-let revealed = 0;
 function checkpoint(slot = null, preview = null) {
   if (!recovering) return;
   try {
-    history.replaceState({ training: { code: source.code, decisions, slot, preview, revealed } }, "");
+    history.replaceState({ training: { code: source.code, decisions, slot, preview } }, "");
   } catch {
     // Some webviews restrict or throttle history writes. Keep training in memory.
     recovering = false;
@@ -166,8 +166,8 @@ async function slide(end) {
   p.exp = end;
   await wait(70);
 }
-function moveBox(id, slot, reward = false, replaced = false) {
-  return `<div class="inspect${replaced ? " replaced" : ""}">${moveTile(data.moves[id], id, slot ?? null, reward)}</div>`;
+function moveBox(id, slot, reward = false) {
+  return `<div class="inspect">${moveTile(data.moves[id], id, slot ?? null, reward)}</div>`;
 }
 
 // Keep the last pressed move visible between hover and keyboard previews.
@@ -229,14 +229,14 @@ function movePrompt(newMove) {
   preview(pinned);
   checkpoint(replace?.dataset.pick, pinned);
 }
-async function learn(step) {
+async function chooseMove(step) {
   const full = p.moves.length === 4;
   const current = p.moves
     .map((v, i) => moveBox(v, full ? i + 1 : null))
     .join("");
   const title =
     step.kind === "tm"
-      ? `${esc(step.at)}<span>TM</span>`
+      ? `${esc(step.at)}<span>${step.label || "TM"}</span>`
       : `${esc(p.form.name)}<span>Lv. ${p.level}</span>`;
   const decision = prompt(
     title,
@@ -248,56 +248,15 @@ async function learn(step) {
     step.kind,
   );
   if (dialog.open) movePrompt(step.v);
-  const choice = await decision;
+  return decision;
+}
+async function learn(step) {
+  const choice = await chooseMove(step);
   p.moves = choose(p.moves, step.v, choice);
   document.querySelector(".summary").innerHTML = moveList(data, p);
   answers.push(choice);
   if (step.kind === "learn") phase("Stats");
 }
-// The reward reveal has no extra decision. Only the chest and ability buttons
-// count as interactions. After a reload replay from the original ID, never from
-// a partly trained copy.
-async function reveal(title,body,kind="item",move=null) {
-  if (replay && (decisions.length < replay.decisions.length || revealed < replay.revealed)) {
-    revealed++;
-    return;
-  }
-  phase("Rewards");
-  hideInfo();
-  dialog.dataset.kind=kind;
-  dialog.innerHTML = `<div class="cap" id="question">${title}</div><div class="content">${body}</div>`;
-  dialog.showModal();
-  dialog.focus();
-  dialog.scrollTop=0;
-  dialog.dataset.reveal="";
-  const panel=dialog.querySelector("#move-detail > div");
-  const preview=id=>panel.replaceChildren(...moveDetails(data.moves[id]));
-  if(move) preview(move);
-  await new Promise(resolve=>{
-    let timer;
-    function close(){
-      clearTimeout(timer);
-      revealed++;
-      checkpoint();
-      delete dialog.dataset.reveal;
-      dialog.onclick=dialog.onkeydown=null;
-      dialog.close();
-      resolve();
-    }
-    function start(){clearTimeout(timer);timer=setTimeout(close,move?4800:3200);}
-    for(const tile of dialog.querySelectorAll(".move-tile")){
-      const inspect=()=>preview(+tile.dataset.move);
-      tile.onpointerenter=e=>{if(e.pointerType==="mouse"){inspect();start();}};
-      tile.onpointerleave=e=>{if(e.pointerType==="mouse"){preview(move);start();}};
-      tile.onfocus=()=>{inspect();start();};
-      tile.onclick=e=>{e.stopPropagation();inspect();start();};
-    }
-    dialog.onclick=e=>{if(e.detail<=1)close();};
-    dialog.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();close();}};
-    start();
-  });
-}
-
 async function compareAbility(title,event) {
   const card=(id,label)=>{
     const name=abilities[id];
@@ -317,48 +276,46 @@ const rewardLabels={rare:"Rare Move",epic:"Epic Move",special:"Rare Held Item",
 async function revealRoll(roll,reserved) {
   const title=esc(roll.name);
   for(const prize of roll.prizes){
-    const event=resolvePrize(p,data,prize,reserved);
+    const event=resolvePrize(p,data,prize,reserved,true);
     const {kind,v}=event;
     const heading=title+"<span>"+rewardLabels[kind]+"</span>";
-    const before=stats(p,data),oldNature=p.temperament,held=p.item,oldMoves=[...p.moves];
     let answer;
     if(kind==="ability"){
       answer=await compareAbility(title,event);
-      answers.push(answer);
+    }else if(kind==="rare" || kind==="epic"){
+      answer=await chooseMove({kind:"tm",at:roll.name,v,label:rewardLabels[kind]});
+    }else{
+      let name,icon,description,buttons;
+      if(kind==="vitamin"){
+        name=vitamins[v];
+        icon=`<img class="glyph item-icon" alt="" src="./sprites/items/${name.toLowerCase().replace(" ","-")}.png">`;
+        const preview={...p,genes:[...p.genes]};
+        applyPrize(preview,event,reserved);
+        const before=stats(p,data)[v],after=stats(preview,data)[v],stat=labels[v];
+        description=event.amount ? `Adds ${event.amount} ${stat} EVs.<br>`+
+          (after!==before ? `${stat} rises from ${before} to ${after}.` : `${stat} stays at ${before} for now.`)
+          : "EV limit reached. No EVs can be added.";
+        buttons=action(1,"Continue","go");
+      }else if(kind==="mint"){
+        name=natures[v]+" Mint";
+        icon=glyph("leaf").replace('class="glyph"','class="glyph item-icon"');
+        const preview={...p,temperament:natures[v]};
+        description=`${esc(p.temperament)} → ${esc(natures[v])}<br>${esc(lookup("nature",{data,p:preview,abilities,items,labels})[1])}`;
+        buttons=action(1,"Use Mint","go");
+      }else{
+        name=items[v];
+        icon=media.item(v);
+        description=esc(data.items[name]);
+        if(event.instead)description=`${rewardLabels[event.instead]} unavailable.<br>`+description;
+        const equip=p.item ? `Swap ${media.item(p.item)}${esc(items[p.item])}` : "Equip";
+        buttons=(p.item===v?"":action(6,equip,"go"))+action(0,"Pass");
+      }
+      answer=await prompt(heading,`<div class="reward"><div class="prize">${icon}</div><h2>${esc(name)}</h2><p>${description}</p></div><div class="actions">${buttons}</div>`,"item");
     }
-    applyPrize(p,event,reserved,answer);
+    if(needsChoice(kind))answers.push(answer);
+    applyPrize(p,event,reserved,answer,true);
     p.temperament=natures[p.nature];
     render();
-    if(kind==="ability") continue;
-    if(kind==="rare" || kind==="epic"){
-      const change=event.previous ? esc(data.moves[v].name)+" replaced "+esc(data.moves[event.previous].name)
-        : esc(p.form.name)+" learned "+esc(data.moves[v].name);
-      const slots=oldMoves.map(id=>moveBox(id,null,false,id===event.previous)).join("");
-      await reveal(heading,`<h2>${change}!</h2><div class="compare"><div class="slots">${slots}</div>
-        <div class="new"><h3>NEW MOVE</h3>${moveBox(v,null,true)}</div></div>
-        <div class="move-detail" id="move-detail" aria-live="polite"><div data-visible></div></div>`,"tm",v);
-      continue;
-    }
-    let icon,name,description;
-    if(kind==="vitamin"){
-      name=vitamins[v];
-      icon=`<img class="glyph item-icon" alt="" src="./sprites/items/${name.toLowerCase().replace(" ","-")}.png">`;
-      const after=stats(p,data)[v],stat=labels[v];
-      description=event.amount ? `${esc(p.form.name)} gained ${event.amount} ${stat} EVs.<br>`+
-        (after!==before[v] ? `${stat} rose from ${before[v]} to ${after}.` : `${stat} stays at ${after} for now.`)
-        : "EV limit reached. No EVs added.";
-    }else if(kind==="mint"){
-      name=p.temperament+" Mint";
-      icon=glyph("leaf").replace('class="glyph"','class="glyph item-icon"');
-      description=`${esc(oldNature)} changed to ${esc(p.temperament)}.<br>${esc(lookup("nature",{data,p,abilities,items,labels})[1])}`;
-    }else{
-      name=items[v];
-      icon=media.item(v);
-      description=held ? `${esc(name)} went into your Bag.<br>${esc(p.form.name)} is still holding ${esc(items[held])}.`
-        : `${esc(p.form.name)} is now holding ${esc(name)}.<br>${esc(data.items[name])}`;
-      if(event.instead)description=`${rewardLabels[event.instead]} unavailable.<br>`+description;
-    }
-    await reveal(heading,`<div class="reward"><div class="prize">${icon}</div><h2>${esc(name)}</h2><p>${description}</p></div>`);
   }
 }
 
@@ -448,7 +405,7 @@ async function finish() {
   $("status").textContent = "Lv. " + p.level;
   const box = $("finish");
 
-  const code = report.completed ? source.code : play(source,data,report.starter,answers);
+  const code = report.completed ? encode(source) : play(source,data,report.starter,answers);
   box.insertAdjacentHTML(
     "beforeend",
     `<div class="send">
@@ -478,6 +435,12 @@ async function finish() {
   }
 }
 export async function start(verified, settings, dex, resume = null) {
+  // A checkpoint from timed reveals has no answers for the new prompts.
+  // Keep any level-up decisions and reopen the first chest for confirmation.
+  if (resume && "revealed" in resume && verified.rolls.some(r=>!r.done)) {
+    const chest = resume.decisions.findIndex(x=>x.kind==="chest");
+    if (chest>=0) resume={decisions:resume.decisions.slice(0,chest)};
+  }
   replay = resume;
   recovering = Boolean(resume) || verified.rolls.some(r=>!r.done);
   data = dex;

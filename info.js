@@ -65,11 +65,8 @@ export function lookup(key, { data, p, abilities, items, labels }) {
   }
   if (kind === "item") {
     const name = items[index ?? p.item];
-    const counts=new Map();
-    for(const id of p.bag || [])counts.set(id,(counts.get(id)||0)+1);
-    const bag = [...counts].map(([id,n])=>items[id]+(n>1?" ×"+n:""));
     return name
-      ? [name, data.items[name] + (bag.length ? " Bag · " + bag.join(", ") : "")]
+      ? [name, data.items[name]]
       : [
           "No held item",
           "A weekly score of 4 or higher unlocks a reward chest.",

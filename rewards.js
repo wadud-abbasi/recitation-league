@@ -1,3 +1,4 @@
+import {choose} from "./journey.js";
 // The row order and IDs are part of the portable reward format.
 export const rows = [
   ["rare", "mint"], ["rare", "item"], ["mint", "item"],
@@ -62,7 +63,7 @@ const mintOptions = (p,d) => Object.values(d.catalog.natures).map((_,i)=>i)
 export function draw(p,d,name,n,reserved) {
   const seed = JSON.stringify([2,p.course,p.owner,name,n]);
   const row = ticketRow(branch(seed,99));
-  const taken = new Set([p.item,...p.bag]);
+  const taken = new Set([p.item]);
   const thisRoll = new Set();
   const moves = new Set([...p.moves,...reserved]);
   const prizes = rows[row].map((kind,i) => {
@@ -108,7 +109,7 @@ export function* pendingRolls(rolls) {
 
 // Resolve against the actual post-level-up state. Both the display and replay
 // call this function; it never mutates the incoming Pokémon.
-export function resolvePrize(p,d,prize,reserved) {
+export function resolvePrize(p,d,prize,reserved,interactive=false) {
   const {kind,v,alt} = prize;
   const substitute = {kind:"special",v:alt,instead:kind};
   if (kind === "ability") {
@@ -122,6 +123,9 @@ export function resolvePrize(p,d,prize,reserved) {
   if (kind === "rare" || kind === "epic") {
     if (!v || p.moves.includes(v) || reserved.has(v) || !compatible(p,d).includes(v)
         || d.moves[v].rarity!==moveTier(kind)) return substitute;
+    if (interactive) return {kind,v};
+    // Only historical automatic replies and the workbook projection use a
+    // computed slot. Current students always choose a slot or pass.
     let slot = p.moves.length;
     if (slot===4) {
       const candidates = p.moves.map((id,i)=>({id,i,rank:rank[d.moves[id].rarity] ?? 0}))
@@ -144,7 +148,11 @@ export function resolvePrize(p,d,prize,reserved) {
   return {kind,v};
 }
 
-export function applyPrize(p,event,reserved,answer) {
+export function needsChoice(kind) {
+  return ["rare","epic","ability","item","special"].includes(kind);
+}
+
+export function applyPrize(p,event,reserved,answer,interactive=false) {
   const {kind,v} = event;
   switch (kind) {
     case "ability":
@@ -157,12 +165,14 @@ export function applyPrize(p,event,reserved,answer) {
     case "mint": p.nature = v; break;
     case "vitamin": p.genes[6+v] += event.amount; break;
     case "rare": case "epic":
-      p.moves[event.slot] = v;
+      if (interactive) p.moves=choose(p.moves,v,answer);
+      else p.moves[event.slot] = v;
       reserved.add(v);
       break;
     case "item": case "special":
-      if (p.item) p.bag.push(v);
-      else p.item = v;
+      if (answer===0) break;
+      if (answer!==6 || p.item===v) throw Error("Choose Equip, Swap or Pass.");
+      p.item=v;
       break;
     default: throw Error("Unknown reward.");
   }

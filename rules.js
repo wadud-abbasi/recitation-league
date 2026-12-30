@@ -1,7 +1,7 @@
 import { starterKeys } from "./starters.js";
-import {check,encode,decode} from "./codec.js?v=rolls-2";
+import {check,encode,decode} from "./codec.js?v=compact-3";
 import {choose,stats} from "./journey.js";
-import {branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls} from "./rewards.js";
+import {branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls,needsChoice} from "./rewards.js?v=choices-3";
 export {branch};
 export function view(s,d,starter=null){
   const keys=Object.values(d.catalog.species), abilities=Object.values(d.catalog.abilities);
@@ -49,7 +49,11 @@ export function view(s,d,starter=null){
     finalAbility,finalSpecies:currentSpecies};
 }
 export function play(source,d,starter,answers){
+  return replay(source,d,starter,answers,true);
+}
+function replay(source,d,starter,answers,interactive){
   const p=view(source,d,starter);
+  if(interactive) delete p.legacyBag;
   let i=0;
   for(const step of p.steps){
     if(step.kind==="evolve"){p.species=step.v;continue;}
@@ -63,8 +67,15 @@ export function play(source,d,starter,answers){
   p.ability=p.finalAbility;p.xp=Math.max(p.xp,p.xp_total);
   for(const {roll,reserved} of pendingRolls(p.rolls)) {
     for(const prize of roll.prizes) {
-      const event=resolvePrize(p,d,prize,reserved);
-      applyPrize(p,event,reserved,event.kind==="ability"?answers[i++]:undefined);
+      const event=resolvePrize(p,d,prize,reserved,interactive);
+      // Verify already-issued automatic replies using their historical bytes.
+      if(!interactive && (event.kind==="special" || event.kind==="item")) {
+        if(p.item) (p.legacyBag??=[]).push(event.v);
+        else p.item=event.v;
+        continue;
+      }
+      const decision=interactive ? needsChoice(event.kind) : event.kind==="ability";
+      applyPrize(p,event,reserved,decision?answers[i++]:undefined,interactive);
     }
     roll.done=true;
   }
@@ -74,9 +85,13 @@ export function play(source,d,starter,answers){
 }
 export function validate(source,code,d){
   const s=decode(source,d),p=decode(code,d);
-  check(source!==code && s.owner===p.owner && s.course===p.course);
+  const result=encode(p);
+  check(encode(s)!==result && s.owner===p.owner && s.course===p.course);
   check(s.species===1023 || s.xp<s.xp_total || s.rolls.some(r=>!r.done) || s.prizes.some(r=>r.item&&!r.itemDone||r.tm&&!r.tmDone));
-  check(play(s,d,p.starter,p.choices)===code);
+  // Only returns issued by the old automatic editor use the old choice list.
+  const automatic=s.rolls.some(r=>!r.done) && code===encode(p,{legacy:true}) &&
+    source===encode(s,{legacy:true}) && (code!==result || p.legacyBag?.length);
+  check(replay(s,d,p.starter,p.choices,!automatic)===result);
   return p;
 }
 export function summary(p,d){
@@ -84,5 +99,5 @@ export function summary(p,d){
   const key=d.catalog.species[p.species],form=d.species[key],temperament=d.catalog.natures[p.nature];
   const level=d.curves[form.growth].findLastIndex(x=>x<=p.xp);
   return {name:form.name,sprite:form.spriteid,types:form.types,level,xp:p.xp,temperament,ability:d.catalog.abilities[p.ability],
-    item:d.catalog.items[p.item],bag:p.bag.map(i=>d.catalog.items[i]),evs:p.genes.slice(6),moves:p.moves.map(m=>d.moves[m].name),stats:stats({...p,form,level,temperament},d)};
+    item:d.catalog.items[p.item],evs:p.genes.slice(6),moves:p.moves.map(m=>d.moves[m].name),stats:stats({...p,form,level,temperament},d)};
 }

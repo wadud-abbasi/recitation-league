@@ -1,5 +1,6 @@
 // Portable student state. Only the workbook's local replay authorizes a change.
-import {rows, hasFallback, vitamins, rareItems} from "./rewards.js";
+import {rows, hasFallback, vitamins, rareItems} from "./rewards.js?v=choices-3";
+import {canPack, packRewards, unpackRewards} from "./compact.js";
 const utf8 = new TextEncoder(), text = new TextDecoder("utf-8",{fatal:true});
 const defaults = [31,31,31,31,31,31,0,0,0,0,0,0];
 export function check(ok){if(!ok) throw Error("Invalid Poke ID or unavailable choice.");}
@@ -19,9 +20,10 @@ function ruleBits(rules) {
 }
 export function blank(owner, course, data, starterRules = starterDefaults) {
   return {owner,course,starterRules,species:1023,nature:Object.values(data.catalog.natures).indexOf("Hardy"),
-    ability:0,item:0,moves:[],genes:[...defaults],rolls:[],bag:[],regular:null,xp:0,xp_total:0,prizes:[],choices:[],starter:null};
+    ability:0,item:0,moves:[],genes:[...defaults],rolls:[],regular:null,xp:0,xp_total:0,prizes:[],choices:[],starter:null};
 }
-export function encode(p){
+export function encode(p,{legacy=false}={}){
+  const packed=!legacy && canPack(p);
   const bytes=[];
   function num(n){
     check(Number.isSafeInteger(n)&&n>=0&&n<=0xffffffff);
@@ -30,18 +32,24 @@ export function encode(p){
   }
   function word(s){const b=utf8.encode(s);check(b.length>0 && b.length<=1024);num(b.length);bytes.push(...b);}
   check(/^[a-zA-Z0-9._%+-]{1,64}$/.test(p.owner));
+  // No historical ID starts with zero (a course name is never empty).
+  if(packed) bytes.push(0,3);
   word(p.course);
   num(p.species);num(p.xp);num(p.xp_total);
   const custom=p.genes.some((x,i)=>x!==defaults[i]);
   bytes.push(p.nature|(custom?32:0)|(p.starter!=null?64:0)|(p.choices.length?128:0));
-  if(custom)bytes.push(...p.genes);
+  if(custom && packed) {
+    const mask=p.genes.reduce((m,x,i)=>m | ((x!==defaults[i])<<i),0);
+    num(mask);
+    p.genes.forEach((x,i)=>{if(mask & (1<<i))bytes.push(x);});
+  } else if(custom)bytes.push(...p.genes);
   if(p.species!==1023){
     num(p.ability);num(p.item);
     bytes.push(p.moves.length);for(const m of p.moves)num(m);
   }
   num(p.prizes.length);
   for(const r of p.prizes){
-    word(r.name);
+    if(packed)num(Number(r.name.slice(5)));else word(r.name);
     bytes.push(r.item|(r.itemDone?32:0)|(r.tmDone?64:0)|(r.tm?128:0));
     if(r.tm)num(r.tm);
   }
@@ -65,12 +73,18 @@ export function encode(p){
   }
   // Only selected Pokémon can carry the versioned extension. An empty
   // extension is omitted so existing IDs keep their exact byte representation.
-  if (p.rolls?.length || p.bag?.length || p.regular!=null) {
+  if(packed) {
+    check(p.species!==1023);
+    num((p.regular ?? -1)+1);
+    num(p.rolls.length);
+    packRewards(p,bytes,check);
+  } else if (p.rolls?.length || p.legacyBag?.length || p.regular!=null) {
     check(p.species!==1023);
     num(2);
     num((p.regular ?? -1)+1);
-    num(p.bag.length);
-    for(const id of p.bag) num(id);
+    // Retain old IDs byte-for-byte until the next confirmed training result.
+    num(p.legacyBag?.length || 0);
+    for(const id of p.legacyBag || []) num(id);
     num(p.rolls.length);
     for(const roll of p.rolls) {
       word(roll.name);
@@ -92,11 +106,21 @@ export function decode(code,data){
   function byte(){check(i<b.length);return b[i++];}
   function num(){let n=0;for(let j=0;j<5;j++){const x=byte();n+=(x&127)*2**(7*j);if(x<128)return n;}check(false);}
   function word(){const n=num();check(n>0&&n<=1024&&i+n<=b.length);i+=n;return text.decode(b.slice(i-n,i));}
+  const packed=b[0]===0;
+  if(packed){byte();check(byte()===3);}
   const p=blank(owner,word(),data,null);
   p.species=num();p.xp=num();p.xp_total=num();
   const flags=byte();p.nature=flags&31;
   check(data.catalog.natures[p.nature]);
-  if(flags&32)p.genes=defaults.map((_,j)=>{const x=byte();check(x<=(j<6?31:252));return x;});
+  if(flags&32){
+    const mask=packed?num():4095;
+    check(mask<=4095);
+    p.genes=defaults.map((value,j)=>{
+      const x=mask&(1<<j)?byte():value;
+      check(x<=(j<6?31:252));
+      return x;
+    });
+  }
   if(p.species!==1023){
     p.ability=num();p.item=num();
     check(data.catalog.species[p.species]&&data.catalog.abilities[p.ability]&&data.catalog.items[p.item]!=null);
@@ -105,7 +129,8 @@ export function decode(code,data){
   }
   const count=num();check(count<=512);
   for(let j=0;j<count;j++){
-    const name=word(), f=byte(), item=f&31,tm=f&128?num():0;
+    const name=packed?"Week "+String(num()).padStart(2,"0"):word();
+    const f=byte(), item=f&31,tm=f&128?num():0;
     check(data.catalog.rewards[item]!=null&&(!tm||data.moves[tm]));
     p.prizes.push({name,item,tm,itemDone:!!(f&32),tmDone:!!(f&64)});
   }
@@ -123,42 +148,53 @@ export function decode(code,data){
       allowedTypes:starterTypes.filter((_,index)=>mask & (1<<index))};
   }
   if(p.species!==1023 && i<b.length) {
-    check(num()===2);
+    if(!packed)check(num()===2);
     const slot=num();
     check(slot<=2);
     if(slot) p.regular=slot-1;
     const validItems = new Set(Object.values(data.catalog.rewards).filter(Boolean));
     const isRare = v => rareItems.includes(data.catalog.items[v]);
-    const size=num();
-    check(size<=2048);
-    for(let j=0;j<size;j++) {
-      const id=num();
-      check(validItems.has(data.catalog.items[id]));
-      p.bag.push(id);
+    if(!packed) {
+      const size=num();
+      check(size<=2048);
+      if(size) p.legacyBag=[];
+      for(let j=0;j<size;j++) {
+        const id=num();
+        check(validItems.has(data.catalog.items[id]));
+        p.legacyBag.push(id);
+      }
     }
     const length=num(), seen=new Set();
+    const stream=packed?unpackRewards(byte,check):null;
     check(length<=1024);
     for(let j=0;j<length;j++){
-      const name=word(), bits=num(), row=bits&15, n=1+((bits>>4)&1);
+      let name,row,n,done;
+      if(packed) ({name,row,n,done}=stream.header());
+      else {
+        name=word();
+        const bits=num();
+        check(bits<64);
+        row=bits&15; n=1+((bits>>4)&1); done=!!(bits&32);
+      }
       const key=JSON.stringify([name,n]);
-      check(bits<64 && !seen.has(key));
+      check(!seen.has(key));
       seen.add(key);
       const prizes=rows[row].map(kind=>{
-        const v=num()-1;
+        const v=packed?stream.value(kind):num()-1;
         if(kind==="mint") check(data.catalog.natures[v]);
         if(kind==="vitamin") check(vitamins[v]);
         if(kind==="item" || kind==="special")
           check(validItems.has(data.catalog.items[v]) && isRare(v)===(kind==="special"));
         if(!hasFallback(kind)) return {kind,v};
-        const alt=num();
+        const alt=packed?stream.fallback():num();
         check(isRare(alt));
         if(kind==="ability") check(v===-1 || data.catalog.abilities[v]);
         else check(v===0 || data.moves[v]?.rarity===(kind==="epic"?"Epic":"Rare"));
         return {kind,v,alt};
       });
-      p.rolls.push({name,n,row,done:!!(bits&32),prizes});
+      p.rolls.push({name,n,row,done,prizes});
     }
   }
-  check(i===b.length&&encode(p)===code);
+  check(i===b.length&&encode(p,{legacy:!packed})===code);
   return p;
 }
