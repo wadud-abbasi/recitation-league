@@ -30,7 +30,6 @@
 :host {
   --ink: #191c2b;
   --paper: #f4f5ed;
-  --slate: #42465b;
   --cyan: #43e6ca;
   --cool: #115e61;
 }
@@ -708,7 +707,6 @@ body {
 :root,
 :host {
   --unit: 32px;
-  --tint: #505062;
   --cut: polygon(
     12px 0,
     calc(100% - 12px) 0,
@@ -2011,7 +2009,6 @@ move-pixels canvas, move-pixels img {
 html:has(#prompt[open]) {overscroll-behavior-y:none}
 #prompt[open] {overscroll-behavior-y:contain}
 #prompt .move-tile {touch-action:manipulation}
-#move-detail > div:not([data-visible]) {display:none}
 #move-detail .move-effect {min-height:2.5em}
 @media (max-width:460px) {
   #move-detail .move-effect {min-height:3.5em}

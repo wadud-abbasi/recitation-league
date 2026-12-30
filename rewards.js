@@ -164,7 +164,7 @@ export function resolvePrize(p,d,prize,reserved,interactive=false) {
       if (!candidates.length) return substitute;
       slot = candidates[0].i;
     }
-    return {kind,v,slot,previous:p.moves[slot]};
+    return {kind,v,slot};
   }
   if (kind === "vitamin") {
     const options = usable(p);

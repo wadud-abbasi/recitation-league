@@ -174,17 +174,13 @@ function movePrompt(newMove) {
   const details = $("move-detail");
   const replace = $("replace");
   const tiles = dialog.querySelectorAll(".move-tile");
-  // Keep just the current description in the DOM, even with a cached stylesheet.
-  const panel = document.createElement("div");
-  panel.setAttribute("data-visible", "");
-  details.replaceChildren(panel);
   let pinned = newMove;
   let visible;
 
   function preview(id) {
     if (visible === id) return;
     visible = id;
-    panel.replaceChildren(...moveDetails(data.moves[id]));
+    details.replaceChildren(...moveDetails(data.moves[id]));
   }
 
   function select(cell) {
