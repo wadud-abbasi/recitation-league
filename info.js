@@ -65,11 +65,14 @@ export function lookup(key, { data, p, abilities, items, labels }) {
   }
   if (kind === "item") {
     const name = items[index ?? p.item];
+    const counts=new Map();
+    for(const id of p.bag || [])counts.set(id,(counts.get(id)||0)+1);
+    const bag = [...counts].map(([id,n])=>items[id]+(n>1?" ×"+n:""));
     return name
-      ? [name, data.items[name]]
+      ? [name, data.items[name] + (bag.length ? " Bag · " + bag.join(", ") : "")]
       : [
           "No held item",
-          "A weekly score of 4 or higher unlocks an item chest.",
+          "A weekly score of 4 or higher unlocks a reward chest.",
         ];
   }
   if (kind === "form") {
@@ -87,14 +90,36 @@ export function lookup(key, { data, p, abilities, items, labels }) {
     "Available EXP comes from coursework. Each full bar advances one level.",
   ];
 }
+// Scroll overflowing descriptions independently. Keep the first and last
+// lines still for reading and jump directly back to the top on each loop.
+export function scrollDescriptions(nodes) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return ()=>{};
+  const start=performance.now();
+  let frame;
+  function tick(now) {
+    for (const node of nodes) {
+      const distance=node.scrollHeight-node.clientHeight;
+      if(distance<=0 || node.matches(":focus-visible"))continue;
+      const duration=distance*55;
+      const elapsed=(now-start)%(duration+3600);
+      node.scrollTop=Math.min(distance,Math.max(0,(elapsed-1800)/55));
+    }
+    frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+  return ()=>cancelAnimationFrame(frame);
+}
 export function installDetails(getState, dialog) {
   const tip = document.createElement("aside");
   tip.id = "info";
   tip.setAttribute("role", "tooltip");
   tip.setAttribute("popover", "manual");
   let current = null;
+  let stopScroll;
   function hide() {
     if (!current) return;
+    stopScroll?.();
+    stopScroll=null;
     current.removeAttribute("aria-describedby");
     current.classList.remove("inspecting");
     tip.hidePopover?.();
@@ -127,6 +152,11 @@ export function installDetails(getState, dialog) {
     tip.classList.toggle("move-detail",move);
     (dialog.open ? dialog : document.body).append(tip);
     tip.showPopover?.();
+    if (key==="ability" || key==="item") {
+      const desc=tip.querySelector("div");
+      desc.classList.add("long-description");
+      stopScroll=scrollDescriptions([desc]);
+    }
     current.classList.add("inspecting");
     current.setAttribute("aria-describedby", "info");
     const bounds = (
@@ -192,6 +222,6 @@ export function installDetails(getState, dialog) {
     }
   });
   window.addEventListener("resize", hide);
-  document.addEventListener("scroll", hide, true);
+  document.addEventListener("scroll", e=>{ if (!tip.contains(e.target)) hide(); }, true);
   return hide;
 }

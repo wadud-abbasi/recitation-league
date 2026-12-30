@@ -24,6 +24,13 @@ export async function loadMedia(data, report, forms, items) {
     if (name)
       load("item" + id, "./sprites/items/" + encodeURIComponent(name) + ".png");
   };
+  for (const roll of report.rolls || []) {
+    if (roll.done) continue;
+    for (const prize of roll.prizes) {
+      if (prize.kind==="item" || prize.kind==="special") item(prize.v);
+      if (prize.alt) item(prize.alt);
+    }
+  }
   sprite(report.species);
   item(report.item);
   for (const step of report.steps) {

@@ -1,4 +1,5 @@
 // Portable student state. Only the workbook's local replay authorizes a change.
+import {rows, hasFallback, vitamins, rareItems} from "./rewards.js";
 const utf8 = new TextEncoder(), text = new TextDecoder("utf-8",{fatal:true});
 const defaults = [31,31,31,31,31,31,0,0,0,0,0,0];
 export function check(ok){if(!ok) throw Error("Invalid Poke ID or unavailable choice.");}
@@ -18,7 +19,7 @@ function ruleBits(rules) {
 }
 export function blank(owner, course, data, starterRules = starterDefaults) {
   return {owner,course,starterRules,species:1023,nature:Object.values(data.catalog.natures).indexOf("Hardy"),
-    ability:0,item:0,moves:[],genes:defaults,xp:0,xp_total:0,prizes:[],choices:[],starter:null};
+    ability:0,item:0,moves:[],genes:[...defaults],rolls:[],bag:[],regular:null,xp:0,xp_total:0,prizes:[],choices:[],starter:null};
 }
 export function encode(p){
   const bytes=[];
@@ -62,6 +63,24 @@ export function encode(p){
     check(Array.isArray(types)&&types.every(type=>starterTypes.includes(type)));
     if(types.length) num(types.reduce((mask,type)=>mask | (1<<starterTypes.indexOf(type)),0));
   }
+  // Only selected Pokémon can carry the versioned extension. An empty
+  // extension is omitted so existing IDs keep their exact byte representation.
+  if (p.rolls?.length || p.bag?.length || p.regular!=null) {
+    check(p.species!==1023);
+    num(2);
+    num((p.regular ?? -1)+1);
+    num(p.bag.length);
+    for(const id of p.bag) num(id);
+    num(p.rolls.length);
+    for(const roll of p.rolls) {
+      word(roll.name);
+      num(roll.row | ((roll.n-1)<<4) | (roll.done?32:0));
+      for(const prize of roll.prizes) {
+        num(prize.v+1);
+        if(hasFallback(prize.kind)) num(prize.alt);
+      }
+    }
+  }
   check(bytes.length<=6000);
   return btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"")+"~"+p.owner;
 }
@@ -102,6 +121,43 @@ export function decode(code,data){
     check(mask<2**starterTypes.length);
     p.starterRules={maxBaseTotal:Math.floor(rules/8), basicOnly:!!(rules&1), legendary:!!(rules&2), mythical:!!(rules&4),
       allowedTypes:starterTypes.filter((_,index)=>mask & (1<<index))};
+  }
+  if(p.species!==1023 && i<b.length) {
+    check(num()===2);
+    const slot=num();
+    check(slot<=2);
+    if(slot) p.regular=slot-1;
+    const validItems = new Set(Object.values(data.catalog.rewards).filter(Boolean));
+    const isRare = v => rareItems.includes(data.catalog.items[v]);
+    const size=num();
+    check(size<=2048);
+    for(let j=0;j<size;j++) {
+      const id=num();
+      check(validItems.has(data.catalog.items[id]));
+      p.bag.push(id);
+    }
+    const length=num(), seen=new Set();
+    check(length<=1024);
+    for(let j=0;j<length;j++){
+      const name=word(), bits=num(), row=bits&15, n=1+((bits>>4)&1);
+      const key=JSON.stringify([name,n]);
+      check(bits<64 && !seen.has(key));
+      seen.add(key);
+      const prizes=rows[row].map(kind=>{
+        const v=num()-1;
+        if(kind==="mint") check(data.catalog.natures[v]);
+        if(kind==="vitamin") check(vitamins[v]);
+        if(kind==="item" || kind==="special")
+          check(validItems.has(data.catalog.items[v]) && isRare(v)===(kind==="special"));
+        if(!hasFallback(kind)) return {kind,v};
+        const alt=num();
+        check(isRare(alt));
+        if(kind==="ability") check(v===-1 || data.catalog.abilities[v]);
+        else check(v===0 || data.moves[v]?.rarity===(kind==="epic"?"Epic":"Rare"));
+        return {kind,v,alt};
+      });
+      p.rolls.push({name,n,row,done:!!(bits&32),prizes});
+    }
   }
   check(i===b.length&&encode(p)===code);
   return p;

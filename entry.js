@@ -1,4 +1,4 @@
-import { decode } from "./codec.js";
+import { decode } from "./codec.js?v=rolls-2";
 const button = document.querySelector("#open");
 const error = document.querySelector("#error");
 async function open(raw, checkpoint = null) {
@@ -11,7 +11,7 @@ async function open(raw, checkpoint = null) {
     ).json();
     const code = raw.replace(/\s/g, "");
     const [{ start }, dex] = await Promise.all([
-      import("./editor.js?v=move-detail-2"),
+      import("./editor.js?v=rolls-2"),
       fetch("./data.json", { cache: "no-cache" }).then((r) => r.json()),
     ]);
     await start({...decode(code,dex),code}, settings, dex, checkpoint);

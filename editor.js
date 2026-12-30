@@ -1,7 +1,9 @@
 import { spriteTag, watchSprites } from "./sprites.js";
-import { view, play } from "./rules.js";
+import { view, play } from "./rules.js?v=rolls-2";
+import {resolvePrize,applyPrize,vitamins,pendingRolls} from "./rewards.js";
+import {glyph} from "./icons.js";
 import { starterKeys } from "./starters.js";
-import { loadMedia } from "./media.js";
+import { loadMedia } from "./media.js?v=rolls-2";
 import { levelUp } from "./effects.js";
 import {
   renderScreen,
@@ -11,7 +13,7 @@ import {
   labels,
   moveTile,
 } from "./summary.js";
-import { installDetails, moveDetails } from "./info.js";
+import { installDetails, moveDetails, lookup, scrollDescriptions } from "./info.js?v=rolls-2";
 import { request } from "./token.js";
 import { snapshot } from "./snapshot.js";
 import { choose, stats, rewards } from "./journey.js";
@@ -39,10 +41,11 @@ const answers = [];
 const decisions = [];
 let replay = null;
 let recovering = false;
+let revealed = 0;
 function checkpoint(slot = null, preview = null) {
   if (!recovering) return;
   try {
-    history.replaceState({ training: { code: source.code, decisions, slot, preview } }, "");
+    history.replaceState({ training: { code: source.code, decisions, slot, preview, revealed } }, "");
   } catch {
     // Some webviews restrict or throttle history writes. Keep training in memory.
     recovering = false;
@@ -102,6 +105,7 @@ function prompt(title, body, kind) {
   } else {
     replay = null;
   }
+  if(recovering) checkpoint();
   dialog.showModal();
   dialog.focus();
   dialog.scrollTop = 0;
@@ -162,8 +166,8 @@ async function slide(end) {
   p.exp = end;
   await wait(70);
 }
-function moveBox(id, slot, reward = false) {
-  return `<div class="inspect">${moveTile(data.moves[id], id, slot ?? null, reward)}</div>`;
+function moveBox(id, slot, reward = false, replaced = false) {
+  return `<div class="inspect${replaced ? " replaced" : ""}">${moveTile(data.moves[id], id, slot ?? null, reward)}</div>`;
 }
 
 // Keep the last pressed move visible between hover and keyboard previews.
@@ -250,6 +254,117 @@ async function learn(step) {
   answers.push(choice);
   if (step.kind === "learn") phase("Stats");
 }
+// The reward reveal has no extra decision. Only the chest and ability buttons
+// count as interactions. After a reload replay from the original ID, never from
+// a partly trained copy.
+async function reveal(title,body,kind="item",move=null) {
+  if (replay && (decisions.length < replay.decisions.length || revealed < replay.revealed)) {
+    revealed++;
+    return;
+  }
+  phase("Rewards");
+  hideInfo();
+  dialog.dataset.kind=kind;
+  dialog.innerHTML = `<div class="cap" id="question">${title}</div><div class="content">${body}</div>`;
+  dialog.showModal();
+  dialog.focus();
+  dialog.scrollTop=0;
+  dialog.dataset.reveal="";
+  const panel=dialog.querySelector("#move-detail > div");
+  const preview=id=>panel.replaceChildren(...moveDetails(data.moves[id]));
+  if(move) preview(move);
+  await new Promise(resolve=>{
+    let timer;
+    function close(){
+      clearTimeout(timer);
+      revealed++;
+      checkpoint();
+      delete dialog.dataset.reveal;
+      dialog.onclick=dialog.onkeydown=null;
+      dialog.close();
+      resolve();
+    }
+    function start(){clearTimeout(timer);timer=setTimeout(close,move?4800:3200);}
+    for(const tile of dialog.querySelectorAll(".move-tile")){
+      const inspect=()=>preview(+tile.dataset.move);
+      tile.onpointerenter=e=>{if(e.pointerType==="mouse"){inspect();start();}};
+      tile.onpointerleave=e=>{if(e.pointerType==="mouse"){preview(move);start();}};
+      tile.onfocus=()=>{inspect();start();};
+      tile.onclick=e=>{e.stopPropagation();inspect();start();};
+    }
+    dialog.onclick=e=>{if(e.detail<=1)close();};
+    dialog.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();close();}};
+    start();
+  });
+}
+
+async function compareAbility(title,event) {
+  const card=(id,label)=>{
+    const name=abilities[id];
+    return `<section><h3>${label}</h3><h2>${esc(name)}</h2><p tabindex="0">${esc(data.abilities[name])}</p></section>`;
+  };
+  const arrow='<svg viewBox="0 0 16 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ffe477" d="M7 0h2v2h2v2h2v1h2v2h-2v1h-2v2H9v2H7V8H0V4h7z"/></svg>';
+  const decision=prompt(title+"<span>Ability Change</span>",
+    `<div class="ability-pair">${card(p.ability,"CURRENT")}${arrow}${card(event.v,event.restore?"RESTORE":"NEW")}</div>
+     <div class="actions">${action(6,"Replace","go")}${action(0,"Pass")}</div>`,"item");
+  const stop=scrollDescriptions(dialog.querySelectorAll(".ability-pair p"));
+  try { return await decision; } finally { stop(); }
+}
+
+const rewardLabels={rare:"Rare Move",epic:"Epic Move",special:"Rare Held Item",
+  item:"Held Item",mint:"Nature Mint",vitamin:"Vitamin",ability:"Ability Change"};
+
+async function openRoll(roll,reserved) {
+  const title=esc(roll.name);
+  const count=Math.max(...report.rolls.filter(r=>r.name===roll.name).map(r=>r.n));
+  await prompt(title+`<span>Roll ${roll.n} of ${count}</span>`,
+    `<button class="chest" data-pick="1" aria-label="Open ${title} chest ${roll.n}">${chest()}<b>Open chest</b></button>`,"chest");
+  for(const prize of roll.prizes){
+    const event=resolvePrize(p,data,prize,reserved);
+    const {kind,v}=event;
+    const heading=title+"<span>"+rewardLabels[kind]+"</span>";
+    const before=stats(p,data),oldNature=p.temperament,held=p.item,oldMoves=[...p.moves];
+    let answer;
+    if(kind==="ability"){
+      answer=await compareAbility(title,event);
+      answers.push(answer);
+    }
+    applyPrize(p,event,reserved,answer);
+    p.temperament=natures[p.nature];
+    render();
+    if(kind==="ability") continue;
+    if(kind==="rare" || kind==="epic"){
+      const change=event.previous ? esc(data.moves[v].name)+" replaced "+esc(data.moves[event.previous].name)
+        : esc(p.form.name)+" learned "+esc(data.moves[v].name);
+      const slots=oldMoves.map(id=>moveBox(id,null,false,id===event.previous)).join("");
+      await reveal(heading,`<h2>${change}!</h2><div class="compare"><div class="slots">${slots}</div>
+        <div class="new"><h3>NEW MOVE</h3>${moveBox(v,null,true)}</div></div>
+        <div class="move-detail" id="move-detail" aria-live="polite"><div data-visible></div></div>`,"tm",v);
+      continue;
+    }
+    let icon,name,description;
+    if(kind==="vitamin"){
+      name=vitamins[v];
+      icon=`<img class="glyph item-icon" alt="" src="./sprites/items/${name.toLowerCase().replace(" ","-")}.png">`;
+      const after=stats(p,data)[v],stat=labels[v];
+      description=event.amount ? `${esc(p.form.name)} gained ${event.amount} ${stat} EVs.<br>`+
+        (after!==before[v] ? `${stat} rose from ${before[v]} to ${after}.` : `${stat} stays at ${after} for now.`)
+        : "EV limit reached. No EVs added.";
+    }else if(kind==="mint"){
+      name=p.temperament+" Mint";
+      icon=glyph("leaf").replace('class="glyph"','class="glyph item-icon"');
+      description=`${esc(oldNature)} changed to ${esc(p.temperament)}.<br>${esc(lookup("nature",{data,p,abilities,items,labels})[1])}`;
+    }else{
+      name=items[v];
+      icon=media.item(v);
+      description=held ? `${esc(name)} went into your Bag.<br>${esc(p.form.name)} is still holding ${esc(items[held])}.`
+        : `${esc(p.form.name)} is now holding ${esc(name)}.<br>${esc(data.items[name])}`;
+      if(event.instead)description=`${rewardLabels[event.instead]} unavailable.<br>`+description;
+    }
+    await reveal(heading,`<div class="reward"><div class="prize">${icon}</div><h2>${esc(name)}</h2><p>${description}</p></div>`);
+  }
+}
+
 async function train() {
   const end = p.exp + report.remaining;
   const events = report.steps.filter(
@@ -269,10 +384,7 @@ async function train() {
         const previous = p.form.name;
         p.species = step.v;
         p.form = data.species[forms[p.species]];
-        p.ability =
-          step.v === report.steps.filter((s) => s.kind === "evolve").at(-1).v
-            ? report.finalAbility
-            : abilities.indexOf(p.form.abilities["0"]);
+        p.ability = step.ability;
         render();
         await prompt(
           "Evolution",
@@ -318,6 +430,8 @@ async function train() {
       render();
     }
   }
+  p.xp=p.exp;
+  for(const {roll,reserved} of pendingRolls(report.rolls)) await openRoll(roll,reserved);
   render();
   await finish();
 }
@@ -358,7 +472,7 @@ async function finish() {
 }
 export async function start(verified, settings, dex, resume = null) {
   replay = resume;
-  recovering = Boolean(resume);
+  recovering = Boolean(resume) || verified.rolls.some(r=>!r.done);
   data = dex;
   config = settings;
   source=verified;
@@ -366,9 +480,9 @@ export async function start(verified, settings, dex, resume = null) {
   forms=index("species"); abilities=index("abilities"); natures=index("natures"); items=index("items");
   report=view(source,data,source.species===1023 ? await pickStarter() : null);
   report.abilityNames=abilities;
-  report.completed=source.species!==1023 && !report.remaining && !report.steps.length;
+  report.completed=source.species!==1023 && !report.remaining && !report.steps.length && !report.rolls.some(r=>!r.done);
   p = {
-    ...report,
+    ...structuredClone(report),
     form: data.species[forms[report.species]],
     temperament: natures[report.nature],
   };

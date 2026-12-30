@@ -1,3 +1,26 @@
+
+#prompt[data-kind=item]:has(.ability-pair){width:min(634px,96vw)}
+.ability-pair{display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr);gap:6px;align-items:stretch}
+.ability-pair section{background:var(--grid),#41445a;border-block:3px solid #191c2b;box-shadow:0 3px #151828;padding:10px 10px 14px}
+.ability-pair section:last-child{background:var(--grid),#50536a;border-top-color:#43e6ca}
+.ability-pair h3{font-size:20px;color:#c8cce2;letter-spacing:.08em}
+.ability-pair section:last-child h3{color:#43e6ca}
+#prompt .ability-pair h2{margin:5px 0 9px;padding:0;font-size:31px;color:white}
+#prompt .ability-pair section:last-child h2{color:#ffdf7f}
+.ability-pair p{font-size:21px;line-height:1.07;border-top:2px solid #292e44;padding-top:9px}
+.ability-pair svg{width:100%;align-self:center}
+.ability-pair+.actions button{min-width:118px}
+@media(max-width:600px){
+.ability-pair{grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:4px}
+.ability-pair section{padding:9px 5px 12px}
+.ability-pair h3{font-size:17px}
+#prompt .ability-pair h2{font-size:clamp(19px,6vw,26px);min-height:1.05em;line-height:1.02}
+.ability-pair p{font-size:19px;line-height:1.06}
+}
+
+.ability-pair p{max-height:min(7.4em,30dvh);overflow-y:auto;scrollbar-width:thin;overflow-wrap:anywhere}
+.ability-pair h2{overflow-wrap:anywhere}
+#prompt[data-kind="item"] .prize .glyph{width:72px;height:72px}
 @font-face {
   font-family: Terminal;
   src: url(vt323.woff2) format("woff2");
@@ -1529,6 +1552,10 @@ a:hover {
     monospace;
   animation: drawer 0.21s cubic-bezier(0.2, 0.85, 0.3, 1.12) both;
 }
+#info .long-description {max-height:40dvh;overflow-y:auto;scrollbar-width:thin}
+@media(prefers-reduced-motion:reduce){
+  #info:has(.long-description){pointer-events:auto}
+}
 #info.from-right {
   --slide: 32px;
 }
@@ -1924,6 +1951,7 @@ move-pixels canvas, move-pixels img {
   50% {background-position:13px 0,100% 0;filter:var(--outline) hue-rotate(85deg)}
   100% {background-position:26px 0,0 0;filter:var(--outline) hue-rotate(0deg)}
 }
+.replaced .move-tile,
 .move-tile:is(:focus-visible,.inspecting,[aria-pressed="true"]) {
   --edge:4px;
   --line:color-mix(in srgb,var(--tone) 65%,white);
@@ -1941,12 +1969,14 @@ move-pixels canvas, move-pixels img {
     animation:aura 1.45s ease-in-out infinite;
   }
 }
+.replaced .move-tile,
 .move-tile[aria-pressed="true"] {
   --edge:5px;
   --line:#ffe362;
   --glow:#ffd843;
   z-index:3;
 }
+.replaced .move-tile .move-face::after,
 .move-tile[aria-pressed="true"] .move-face::after {
   content:"";
   position:absolute;
