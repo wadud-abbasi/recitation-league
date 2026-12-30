@@ -111,7 +111,7 @@ export function* pendingRolls(rolls) {
 // call this function; it never mutates the incoming Pokémon.
 export function resolvePrize(p,d,prize,reserved,interactive=false) {
   const {kind,v,alt} = prize;
-  const substitute = {kind:"special",v:alt,instead:kind};
+  const substitute = {kind:"special",v:alt};
   if (kind === "ability") {
     const a = names(p,d), current = d.catalog.abilities[p.ability];
     if (!a.H || v<0) return substitute;
@@ -149,7 +149,7 @@ export function resolvePrize(p,d,prize,reserved,interactive=false) {
 }
 
 export function needsChoice(kind) {
-  return ["rare","epic","ability","item","special"].includes(kind);
+  return ["rare","epic","ability","mint","item","special"].includes(kind);
 }
 
 export function applyPrize(p,event,reserved,answer,interactive=false) {
@@ -162,7 +162,10 @@ export function applyPrize(p,event,reserved,answer,interactive=false) {
         p.ability = v;
       }
       break;
-    case "mint": p.nature = v; break;
+    case "mint":
+      if (interactive && answer!==0 && answer!==6) throw Error("Choose Replace or Pass.");
+      if (!interactive || answer===6) p.nature=v;
+      break;
     case "vitamin": p.genes[6+v] += event.amount; break;
     case "rare": case "epic":
       if (interactive) p.moves=choose(p.moves,v,answer);

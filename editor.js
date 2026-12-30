@@ -1,8 +1,7 @@
 import { spriteTag, watchSprites } from "./sprites.js";
-import { view, play } from "./rules.js?v=choices-3";
+import { view, play } from "./rules.js?v=mint-1";
 import {encode} from "./codec.js?v=compact-3";
-import {resolvePrize,applyPrize,vitamins,pendingRolls,needsChoice} from "./rewards.js?v=choices-3";
-import {glyph} from "./icons.js";
+import {resolvePrize,applyPrize,vitamins,pendingRolls,needsChoice} from "./rewards.js?v=mint-1";
 import { starterKeys } from "./starters.js";
 import { loadMedia } from "./media.js?v=rolls-2";
 import { levelUp } from "./effects.js";
@@ -257,20 +256,23 @@ async function learn(step) {
   answers.push(choice);
   if (step.kind === "learn") phase("Stats");
 }
-async function compareAbility(title,event) {
+async function compareChange(heading,event) {
+  const mint=event.kind==="mint";
   const card=(id,label)=>{
-    const name=abilities[id];
-    return `<section><h3>${label}</h3><h2>${esc(name)}</h2><p tabindex="0">${esc(data.abilities[name])}</p></section>`;
+    const [name,description]=mint
+      ? lookup("nature",{data,p:{temperament:natures[id]}})
+      : lookup("ability",{data,p:{ability:id},abilities});
+    return `<section><h3>${label}</h3><h2>${esc(name)}</h2><p tabindex="0">${esc(description)}</p></section>`;
   };
   const arrow='<svg viewBox="0 0 16 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ffe477" d="M7 0h2v2h2v2h2v1h2v2h-2v1h-2v2H9v2H7V8H0V4h7z"/></svg>';
-  const decision=prompt(title+"<span>Ability Change</span>",
-    `<div class="ability-pair">${card(p.ability,"CURRENT")}${arrow}${card(event.v,event.restore?"RESTORE":"NEW")}</div>
+  const decision=prompt(heading,
+    `<div class="ability-pair">${card(mint?p.nature:p.ability,"CURRENT")}${arrow}${card(event.v,event.restore?"RESTORE":"NEW")}</div>
      <div class="actions">${action(6,"Replace","go")}${action(0,"Pass")}</div>`,"item");
   const stop=scrollDescriptions(dialog.querySelectorAll(".ability-pair p"));
   try { return await decision; } finally { stop(); }
 }
 
-const rewardLabels={rare:"Rare Move",epic:"Epic Move",special:"Rare Held Item",
+const rewardLabels={rare:"Rare Move",epic:"Epic Move",special:"Held Item",
   item:"Held Item",mint:"Nature Mint",vitamin:"Vitamin",ability:"Ability Change"};
 
 async function revealRoll(roll,reserved) {
@@ -280,8 +282,8 @@ async function revealRoll(roll,reserved) {
     const {kind,v}=event;
     const heading=title+"<span>"+rewardLabels[kind]+"</span>";
     let answer;
-    if(kind==="ability"){
-      answer=await compareAbility(title,event);
+    if(kind==="ability" || kind==="mint"){
+      answer=await compareChange(heading,event);
     }else if(kind==="rare" || kind==="epic"){
       answer=await chooseMove({kind:"tm",at:roll.name,v,label:rewardLabels[kind]});
     }else{
@@ -289,22 +291,12 @@ async function revealRoll(roll,reserved) {
       if(kind==="vitamin"){
         name=vitamins[v];
         icon=`<img class="glyph item-icon" alt="" src="./sprites/items/${name.toLowerCase().replace(" ","-")}.png">`;
-        const preview={...p,genes:[...p.genes]};
-        applyPrize(preview,event,reserved);
-        const before=stats(p,data)[v],after=stats(preview,data)[v],stat=labels[v];
-        description=`${stat} ${before} → ${after}`;
+        description=event.amount ? "Increases "+labels[v] : labels[v]+" is at its limit";
         buttons=action(1,"Continue","go");
-      }else if(kind==="mint"){
-        name=natures[v]+" Mint";
-        icon=glyph("leaf").replace('class="glyph"','class="glyph item-icon"');
-        const preview={...p,temperament:natures[v]};
-        description=`${esc(p.temperament)} → ${esc(natures[v])}<br>${esc(lookup("nature",{data,p:preview,abilities,items,labels})[1])}`;
-        buttons=action(1,"Use Mint","go");
       }else{
         name=items[v];
         icon=media.item(v);
         description=esc(data.items[name]);
-        if(event.instead)description=`${rewardLabels[event.instead]} unavailable.<br>`+description;
         const equip=p.item ? `Swap ${media.item(p.item)}${esc(items[p.item])}` : "Equip";
         buttons=(p.item===v?"":action(6,equip,"go"))+action(0,"Pass");
       }

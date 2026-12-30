@@ -1,7 +1,7 @@
 import { starterKeys } from "./starters.js";
 import {check,encode,decode} from "./codec.js?v=compact-3";
 import {choose,stats} from "./journey.js";
-import {branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls,needsChoice} from "./rewards.js?v=choices-3";
+import {branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls,needsChoice} from "./rewards.js?v=mint-1";
 export {branch};
 export function view(s,d,starter=null){
   const keys=Object.values(d.catalog.species), abilities=Object.values(d.catalog.abilities);
@@ -51,7 +51,7 @@ export function view(s,d,starter=null){
 export function play(source,d,starter,answers){
   return replay(source,d,starter,answers,true);
 }
-function replay(source,d,starter,answers,interactive){
+function replay(source,d,starter,answers,interactive,verifyPrevious=false){
   const p=view(source,d,starter);
   if(interactive) delete p.legacyBag;
   let i=0;
@@ -65,6 +65,10 @@ function replay(source,d,starter,answers,interactive){
   }
   for(const r of p.prizes){r.itemDone=!!r.item;r.tmDone=!!r.tm;}
   p.ability=p.finalAbility;p.xp=Math.max(p.xp,p.xp_total);
+  // Earlier compact replies confirmed every mint without a separate choice.
+  // Every other offer (including a fallback item) takes exactly one answer.
+  const fixedMints=verifyPrevious && interactive && answers.length-i===
+    p.rolls.filter(r=>!r.done).reduce((n,r)=>n+r.prizes.filter(x=>x.kind!=="mint" && needsChoice(x.kind)).length,0);
   for(const {roll,reserved} of pendingRolls(p.rolls)) {
     for(const prize of roll.prizes) {
       const event=resolvePrize(p,d,prize,reserved,interactive);
@@ -75,7 +79,8 @@ function replay(source,d,starter,answers,interactive){
         continue;
       }
       const decision=interactive ? needsChoice(event.kind) : event.kind==="ability";
-      applyPrize(p,event,reserved,decision?answers[i++]:undefined,interactive);
+      const answer=fixedMints && event.kind==="mint" ? 6 : decision?answers[i++]:undefined;
+      applyPrize(p,event,reserved,answer,interactive);
     }
     roll.done=true;
   }
@@ -91,7 +96,7 @@ export function validate(source,code,d){
   // Only returns issued by the old automatic editor use the old choice list.
   const automatic=s.rolls.some(r=>!r.done) && code===encode(p,{legacy:true}) &&
     source===encode(s,{legacy:true}) && (code!==result || p.legacyBag?.length);
-  check(replay(s,d,p.starter,p.choices,!automatic)===result);
+  check(replay(s,d,p.starter,p.choices,!automatic,true)===result);
   return p;
 }
 export function summary(p,d){
