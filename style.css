@@ -1565,7 +1565,10 @@ a:hover {
   font-weight: 400;
   margin-right: 9px;
 }
-#info:not(.move-detail) span:not(.type) {
+#info:has(.attack-kind) {width:min(420px, calc(100vw - 16px))}
+#info .attack-kind {white-space:nowrap}
+#info .attack-kind img {vertical-align:middle; margin-right:5px}
+#info:not(.move-detail) > span:not(.type) {
   display: inline-block;
   background: #3d4257;
   color: #fff;

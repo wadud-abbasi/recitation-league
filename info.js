@@ -140,7 +140,20 @@ export function installDetails(getState, dialog) {
       const heading = document.createElement("b");
       heading.textContent = title;
       const desc = document.createElement("div");
-      desc.textContent = text;
+      // Only the two offensive stat descriptions use inline category art.
+      const category = { "stat:1": "Physical", "stat:3": "Special" }[key];
+      if (category) {
+        const start = text.indexOf(category.toLowerCase());
+        const phrase = document.createElement("span");
+        phrase.className = "attack-kind";
+        const icon = categoryArt(category);
+        icon.alt = "";
+        icon.removeAttribute("title");
+        phrase.append(icon, text.slice(start));
+        desc.append(text.slice(0, start), phrase);
+      } else {
+        desc.textContent = text;
+      }
       const chips = facts.map((f) => {
         const chip = document.createElement("span");
         chip.textContent = f;

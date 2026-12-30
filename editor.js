@@ -13,7 +13,7 @@ import {
   labels,
   moveTile,
 } from "./summary.js";
-import { installDetails, moveDetails, lookup, scrollDescriptions } from "./info.js?v=rolls-2";
+import { installDetails, moveDetails, lookup, scrollDescriptions } from "./info.js?v=attack-icons-1";
 import { request } from "./token.js";
 import { snapshot } from "./snapshot.js";
 import { choose, stats, rewards } from "./journey.js";
