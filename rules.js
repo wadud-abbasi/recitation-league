@@ -1,7 +1,7 @@
 import { starterKeys } from "./starters.js";
-import {check,encode,decode} from "./codec.js?v=compact-3";
+import {check,encode,decode} from "./codec.js?v=weekly-4";
 import {choose,stats} from "./journey.js";
-import {branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls,needsChoice} from "./rewards.js?v=mint-1";
+import {firstCurrentRow,branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls,needsChoice} from "./rewards.js?v=weekly-4";
 export {branch};
 export function view(s,d,starter=null){
   const keys=Object.values(d.catalog.species), abilities=Object.values(d.catalog.abilities);
@@ -94,9 +94,10 @@ export function validate(source,code,d){
   check(encode(s)!==result && s.owner===p.owner && s.course===p.course);
   check(s.species===1023 || s.xp<s.xp_total || s.rolls.some(r=>!r.done) || s.prizes.some(r=>r.item&&!r.itemDone||r.tm&&!r.tmDone));
   // Only returns issued by the old automatic editor use the old choice list.
-  const automatic=s.rolls.some(r=>!r.done) && code===encode(p,{legacy:true}) &&
+  const historical=s.rolls.every(r=>r.row<firstCurrentRow);
+  const automatic=historical && s.rolls.some(r=>!r.done) && code===encode(p,{legacy:true}) &&
     source===encode(s,{legacy:true}) && (code!==result || p.legacyBag?.length);
-  check(replay(s,d,p.starter,p.choices,!automatic,true)===result);
+  check(replay(s,d,p.starter,p.choices,!automatic,historical)===result);
   return p;
 }
 export function summary(p,d){

@@ -1,4 +1,4 @@
-// Poke ID v3. These are fixed catalog IDs in wire order, independent of display
+// Compact Poke IDs. These are fixed catalog IDs in wire order, independent of display
 // order. Every prize (including its fallback) is explicit. No random draws here.
 const rare = [105, 165, 161, 265, 88, 9];
 const items = [...rare, 283, 334, 250, 35, 204, 336, 278, 339, 153, 193, 289,
@@ -39,7 +39,7 @@ function reader(byte) {
 
 // 0 = next week's first set, 1 = same week's second set. Other dates
 // carry the absolute week number so skipped weeks and corrections survive.
-export function packRewards(p,bytes,check) {
+export function packRewards(p,bytes,check,rowBits) {
   const {put,finish}=writer(bytes,check);
   let week=0, ability;
   for(const roll of p.rolls) {
@@ -52,7 +52,7 @@ export function packRewards(p,bytes,check) {
       put(roll.n-1,1);
     }
     week=next;
-    put(roll.row,4);
+    put(roll.row,rowBits);
     put(Number(roll.done),1);
     for(const {kind,v,alt} of roll.prizes) {
       switch(kind) {
@@ -77,7 +77,7 @@ export function packRewards(p,bytes,check) {
   finish();
 }
 
-export function unpackRewards(byte,check) {
+export function unpackRewards(byte,check,rowBits) {
   const take=reader(byte);
   let week=0, ability;
   return {
@@ -88,7 +88,7 @@ export function unpackRewards(byte,check) {
       if(tag===2) week=take(7);
       check(week>=1 && week<=99);
       const n=tag===2?take(1)+1:tag+1;
-      const row=take(4), done=!!take(1);
+      const row=take(rowBits), done=!!take(1);
       return {name:"Week "+String(week).padStart(2,"0"),n,row,done};
     },
     value(kind){

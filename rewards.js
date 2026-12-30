@@ -1,12 +1,30 @@
 import {choose} from "./journey.js";
-// The row order and IDs are part of the portable reward format.
-export const rows = [
+// Rows 0–15 are fixed by already-issued IDs. Never draw from them again.
+const historical = [
   ["rare", "mint"], ["rare", "item"], ["mint", "item"],
   ["ability", "mint"], ["ability", "item"], ["epic", "special"], ["epic", "mint"],
   ["rare", "rare"], ["rare", "special"], ["special", "mint", "item"],
   ["rare", "mint", "item"], ["ability", "rare"], ["epic", "mint", "item"],
   ["rare", "special", "mint"], ["ability", "rare", "mint"], ["epic", "rare", "item"],
-].map(row => [...row, "vitamin"]);
+];
+// Each entry has a stable wire ID, a ticket count and the prizes before its vitamin.
+export const firstCurrentRow = historical.length;
+const chart = [
+  [30, "rare"],
+  [20, "item"],
+  [ 7, "epic"],
+  [ 6, "mint"],
+  [ 4, "ability"],
+  [20, "rare", "item"],
+  [ 8, "epic", "item"],
+  [ 4, "rare", "rare"],
+];
+export const rows = [...historical, ...chart.map(([, ...kinds])=>kinds)]
+  .map(kinds=>[...kinds,"vitamin"]);
+const tickets = chart.flatMap(([weight],i)=>Array(weight).fill(firstCurrentRow+i));
+export const isChange = kind => kind==="ability" || kind==="mint";
+const changes = row => rows[row].some(isChange);
+const ordinary = tickets.filter(row=>!changes(row));
 export const vitamins = ["HP Up", "Protein", "Iron", "Calcium", "Zinc"];
 export const rareItems = ["Focus Sash", "Life Orb", "Leftovers", "Rocky Helmet", "Expert Belt", "Air Balloon"];
 export const hasFallback = kind => ["ability", "rare", "epic"].includes(kind);
@@ -15,11 +33,16 @@ export function branch(seed,n){
   for(const c of seed) h=Math.imul(h^c.charCodeAt(0),16777619);
   return (h>>>0)%n;
 }
-// Seven rows of weight 7, seven of weight 6, two of weight 4.
-export function ticketRow(ticket) {
-  if (ticket < 49) return Math.floor(ticket / 7);
-  if (ticket < 91) return 7 + Math.floor((ticket - 49) / 6);
-  return 14 + Math.floor((ticket - 91) / 4);
+// The ten change tickets are contiguous. Separate paired draws by 10–89
+// places, wrapping at 99. Each position still has all 99 tickets equally
+// represented, and no pair can land in that block twice.
+const gap = tickets.length - ordinary.length;
+const offsets = tickets.length - 2*gap + 1;
+export const pairCount = tickets.length * offsets;
+export function weeklyRows(pair) {
+  const first=pair%tickets.length;
+  const second=(first+gap+Math.floor(pair/tickets.length))%tickets.length;
+  return [tickets[first],tickets[second]];
 }
 const index = (list, name) => Object.values(list).indexOf(name);
 const formOf = (p,d) => d.species[d.catalog.species[p.species]];
@@ -60,16 +83,23 @@ const mintOptions = (p,d) => Object.values(d.catalog.natures).map((_,i)=>i)
 
 // Only the workbook draws prizes. Store concrete IDs, including the alternate
 // item if the Pokémon evolves or learns a pending move before opening the chest.
-export function draw(p,d,name,n,reserved) {
-  const seed = JSON.stringify([2,p.course,p.owner,name,n]);
-  const row = ticketRow(branch(seed,99));
+export function draw(p,d,name,n,reserved,saved=[]) {
+  const week = JSON.stringify([4,p.course,p.owner,name]);
+  const seed = week+":"+n;
+  let row = weeklyRows(branch(week,pairCount))[n-1];
+  // A grade correction can add a group beside an older saved one. Count
+  // the offer even if it was passed, completed or temporarily out of view.
+  if(changes(row) && [p.rolls,saved].some(rolls=>rolls.some(r=>
+      r.name===name && r.n!==n && r.prizes.some(prize=>isChange(prize.kind))))) {
+    row=ordinary[branch(seed+":ordinary",ordinary.length)];
+  }
   const taken = new Set([p.item]);
   const thisRoll = new Set();
   const moves = new Set([...p.moves,...reserved]);
   const prizes = rows[row].map((kind,i) => {
     const pick = pool => pool[branch(seed+":"+i+":"+kind,pool.length)];
     function item(rare) {
-      const pool = Object.values(d.catalog.rewards).filter(x=>x && rareItems.includes(x)===rare)
+      const pool = Object.values(d.catalog.rewards).filter(x=>x && (!rare || rareItems.includes(x)))
         .map(x=>index(d.catalog.items,x));
       const fresh = pool.filter(x=>!taken.has(x));
       const unique = pool.filter(x=>!thisRoll.has(x));
@@ -78,7 +108,7 @@ export function draw(p,d,name,n,reserved) {
       thisRoll.add(v);
       return v;
     }
-    if (kind === "item" || kind === "special") return {kind,v:item(kind==="special")};
+    if (kind === "item") return {kind,v:item(false)};
     if (kind === "mint") return {kind,v:pick(mintOptions(p,d))};
     if (kind === "vitamin") {
       const options = usable(p);

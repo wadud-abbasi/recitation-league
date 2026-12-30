@@ -1,7 +1,7 @@
 import { spriteTag, watchSprites } from "./sprites.js";
-import { view, play } from "./rules.js?v=mint-1";
-import {encode} from "./codec.js?v=compact-3";
-import {resolvePrize,applyPrize,vitamins,pendingRolls,needsChoice} from "./rewards.js?v=mint-1";
+import { view, play } from "./rules.js?v=weekly-4";
+import {encode} from "./codec.js?v=weekly-4";
+import {resolvePrize,applyPrize,vitamins,pendingRolls,needsChoice} from "./rewards.js?v=weekly-4";
 import { starterKeys } from "./starters.js";
 import { loadMedia } from "./media.js?v=rolls-2";
 import { levelUp } from "./effects.js";

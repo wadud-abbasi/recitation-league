@@ -1,6 +1,6 @@
 // Portable student state. Only the workbook's local replay authorizes a change.
-import {rows, hasFallback, vitamins, rareItems} from "./rewards.js?v=choices-3";
-import {canPack, packRewards, unpackRewards} from "./compact.js";
+import {rows, firstCurrentRow, isChange, hasFallback, vitamins, rareItems} from "./rewards.js?v=weekly-4";
+import {canPack, packRewards, unpackRewards} from "./compact.js?v=weekly-4";
 const utf8 = new TextEncoder(), text = new TextDecoder("utf-8",{fatal:true});
 const defaults = [31,31,31,31,31,31,0,0,0,0,0,0];
 export function check(ok){if(!ok) throw Error("Invalid Poke ID or unavailable choice.");}
@@ -24,6 +24,9 @@ export function blank(owner, course, data, starterRules = starterDefaults) {
 }
 export function encode(p,{legacy=false}={}){
   const packed=!legacy && canPack(p);
+  // Preserve the original bytes until the first new group is added.
+  const extended=p.rolls?.some(r=>r.row>=firstCurrentRow);
+  const rowBits=extended?5:4;
   const bytes=[];
   function num(n){
     check(Number.isSafeInteger(n)&&n>=0&&n<=0xffffffff);
@@ -33,7 +36,7 @@ export function encode(p,{legacy=false}={}){
   function word(s){const b=utf8.encode(s);check(b.length>0 && b.length<=1024);num(b.length);bytes.push(...b);}
   check(/^[a-zA-Z0-9._%+-]{1,64}$/.test(p.owner));
   // No historical ID starts with zero (a course name is never empty).
-  if(packed) bytes.push(0,3);
+  if(packed) bytes.push(0,extended?4:3);
   word(p.course);
   num(p.species);num(p.xp);num(p.xp_total);
   const custom=p.genes.some((x,i)=>x!==defaults[i]);
@@ -77,10 +80,10 @@ export function encode(p,{legacy=false}={}){
     check(p.species!==1023);
     num((p.regular ?? -1)+1);
     num(p.rolls.length);
-    packRewards(p,bytes,check);
+    packRewards(p,bytes,check,rowBits);
   } else if (p.rolls?.length || p.legacyBag?.length || p.regular!=null) {
     check(p.species!==1023);
-    num(2);
+    num(extended?4:2);
     num((p.regular ?? -1)+1);
     // Retain old IDs byte-for-byte until the next confirmed training result.
     num(p.legacyBag?.length || 0);
@@ -88,7 +91,7 @@ export function encode(p,{legacy=false}={}){
     num(p.rolls.length);
     for(const roll of p.rolls) {
       word(roll.name);
-      num(roll.row | ((roll.n-1)<<4) | (roll.done?32:0));
+      num(roll.row | ((roll.n-1)<<rowBits) | (Number(roll.done)<<(rowBits+1)));
       for(const prize of roll.prizes) {
         num(prize.v+1);
         if(hasFallback(prize.kind)) num(prize.alt);
@@ -107,7 +110,8 @@ export function decode(code,data){
   function num(){let n=0;for(let j=0;j<5;j++){const x=byte();n+=(x&127)*2**(7*j);if(x<128)return n;}check(false);}
   function word(){const n=num();check(n>0&&n<=1024&&i+n<=b.length);i+=n;return text.decode(b.slice(i-n,i));}
   const packed=b[0]===0;
-  if(packed){byte();check(byte()===3);}
+  let version;
+  if(packed){byte();version=byte();check(version===3 || version===4);}
   const p=blank(owner,word(),data,null);
   p.species=num();p.xp=num();p.xp_total=num();
   const flags=byte();p.nature=flags&31;
@@ -148,7 +152,8 @@ export function decode(code,data){
       allowedTypes:starterTypes.filter((_,index)=>mask & (1<<index))};
   }
   if(p.species!==1023 && i<b.length) {
-    if(!packed)check(num()===2);
+    if(!packed){version=num();check(version===2 || version===4);}
+    const rowBits=version===4?5:4;
     const slot=num();
     check(slot<=2);
     if(slot) p.regular=slot-1;
@@ -165,7 +170,8 @@ export function decode(code,data){
       }
     }
     const length=num(), seen=new Set();
-    const stream=packed?unpackRewards(byte,check):null;
+    const stream=packed?unpackRewards(byte,check,rowBits):null;
+    const changeWeeks=new Map();
     check(length<=1024);
     for(let j=0;j<length;j++){
       let name,row,n,done;
@@ -173,18 +179,28 @@ export function decode(code,data){
       else {
         name=word();
         const bits=num();
-        check(bits<64);
-        row=bits&15; n=1+((bits>>4)&1); done=!!(bits&32);
+        check(bits<2**(rowBits+2));
+        row=bits & ((1<<rowBits)-1);
+        n=1+((bits>>rowBits)&1);
+        done=!!(bits>>(rowBits+1));
       }
       const key=JSON.stringify([name,n]);
       check(!seen.has(key));
       seen.add(key);
+      check(rows[row]);
+      // Historical groups can contain multiple changes. Never add a new
+      // change to such a week, in either serialization order.
+      if(rows[row].some(isChange)){
+        const current=row>=firstCurrentRow;
+        check(!changeWeeks.has(name) || (!current && !changeWeeks.get(name)));
+        changeWeeks.set(name,current);
+      }
       const prizes=rows[row].map(kind=>{
         const v=packed?stream.value(kind):num()-1;
         if(kind==="mint") check(data.catalog.natures[v]);
         if(kind==="vitamin") check(vitamins[v]);
         if(kind==="item" || kind==="special")
-          check(validItems.has(data.catalog.items[v]) && isRare(v)===(kind==="special"));
+          check(validItems.has(data.catalog.items[v]) && (row>=firstCurrentRow || isRare(v)===(kind==="special")));
         if(!hasFallback(kind)) return {kind,v};
         const alt=packed?stream.fallback():num();
         check(isRare(alt));

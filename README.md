@@ -10,9 +10,22 @@ For level-up moves, reward moves and TMs with a full moveset, select a slot and 
 
 Move rarity determines eligibility for new reward chests. Each entry in `data.json` carries a `rarity` of `Common`, `Rare` or `Epic`. Common moves keep the type artwork and name. Rare and Epic show a label on the bottom right. Only newly offered Rare and Epic moves have a mist border and five-square sparkles. Power and accuracy remain in the detail panel. Common moves are never awarded in new chests.
 
-For selected Pokémon, scores of 4 and 4.5 unlock the first and second rolls respectively. A score of 5 still grants two. The 16 rows in `rewards.js` use 99 total tickets. Every roll includes a vitamin. Each prize waits for a decision. Ability Change offers Replace or Pass. A subsequent change can restore the original regular ability slot. Reward moves use the same picker as level-up moves. Nature Mints compare the current and proposed natures and offer Replace or Pass. Press Continue to confirm a vitamin. Equip or swap an item, or pass to keep the current held item. Each Pokémon holds only one item.
+For selected Pokémon, scores of 4 and 4.5 unlock the first and second rolls respectively. A score of 5 still grants two. The weekly chart has 99 tickets for each group. A Pokémon can receive at most one Ability Change or Nature Mint offer per week, including a passed offer. The second group remains fixed when a grade changes. Previously issued groups retain their prizes. Every roll includes a vitamin. Each prize waits for a decision. Ability Change offers Replace or Pass. A subsequent change can restore the original regular ability slot. Reward moves use the same picker as level-up moves. Nature Mints compare the current and proposed natures and offer Replace or Pass. Press Continue to confirm a vitamin. Equip or swap an item, or pass to keep the current held item. Each Pokémon holds only one item.
 
-The workbook stores each assignment's fixed prizes by Pokémon slot and roll number. Version 3 packs numbered weeks, fixed reward values, fallbacks, completion flags and stat changes into the same ID. Versions 1 and 2 still open. The workbook compares the full decoded source, replays the submitted decisions and checks the complete result in its canonical encoding. A roll settles in one transaction.
+The workbook stores each assignment's fixed prizes by Pokémon slot and roll number. Version 4 adds eight reward groups while preserving previous row numbers. Versions 1, 2 and 3 still open. All rewards, fallbacks, stat changes and completion flags stay in the same ID. The workbook compares the full decoded source, replays the submitted decisions and checks the complete result in its canonical encoding. A roll settles in one transaction.
+
+| Group including its vitamin | Tickets out of 99 |
+| --- | ---: |
+| Rare move + vitamin | 30 |
+| Held item + vitamin | 20 |
+| Epic move + vitamin | 7 |
+| Nature mint + vitamin | 6 |
+| Ability change + vitamin | 4 |
+| Rare move + held item + vitamin | 20 |
+| Epic move + held item + vitamin | 8 |
+| Two rare moves + vitamin | 4 |
+
+Run `node --test tests/weekly.test.mjs` to check every pair of groups and the earlier ID formats.
 
 The six EVs in the ID are the only persistent stat investment. A vitamin adds up to 10 EVs, limited to 252 per stat and 510 total, including existing Speed EVs. At capacity the vitamin is consumed without increasing EVs. Natural stat growth, nature multipliers and rounding are calculated from the current state each time.
 

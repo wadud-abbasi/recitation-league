@@ -1,4 +1,4 @@
-import { decode } from "./codec.js?v=compact-3";
+import { decode } from "./codec.js?v=weekly-4";
 const button = document.querySelector("#open");
 const error = document.querySelector("#error");
 async function open(raw, checkpoint = null) {
@@ -11,7 +11,7 @@ async function open(raw, checkpoint = null) {
     ).json();
     const code = raw.replace(/\s/g, "");
     const [{ start }, dex] = await Promise.all([
-      import("./editor.js?v=mint-1"),
+      import("./editor.js?v=weekly-4"),
       fetch("./data.json", { cache: "no-cache" }).then((r) => r.json()),
     ]);
     await start({...decode(code,dex),code}, settings, dex, checkpoint);
