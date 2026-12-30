@@ -314,11 +314,8 @@ async function compareAbility(title,event) {
 const rewardLabels={rare:"Rare Move",epic:"Epic Move",special:"Rare Held Item",
   item:"Held Item",mint:"Nature Mint",vitamin:"Vitamin",ability:"Ability Change"};
 
-async function openRoll(roll,reserved) {
+async function revealRoll(roll,reserved) {
   const title=esc(roll.name);
-  const count=Math.max(...report.rolls.filter(r=>r.name===roll.name).map(r=>r.n));
-  await prompt(title+`<span>Roll ${roll.n} of ${count}</span>`,
-    `<button class="chest" data-pick="1" aria-label="Open ${title} chest ${roll.n}">${chest()}<b>Open chest</b></button>`,"chest");
   for(const prize of roll.prizes){
     const event=resolvePrize(p,data,prize,reserved);
     const {kind,v}=event;
@@ -407,13 +404,20 @@ async function train() {
   }
   p.ability = report.finalAbility;
   $("status").textContent = "Lv. " + p.level;
-  for (const [assignment, steps] of rewards(report.steps)) {
-    phase("Rewards");
+  // One chest per week, even when an older offer and a new roll coexist.
+  const opened = new Set();
+  async function openWeek(assignment) {
+    if (opened.has(assignment)) return;
+    const title = esc(assignment);
     await prompt(
-      esc(assignment),
-      `<button class="chest" data-pick="1" aria-label="Open ${esc(assignment)} chest">${chest()}<b>Open chest</b></button>`,
+      title,
+      `<button class="chest" data-pick="1" aria-label="Open ${title} chest">${chest()}<b>Open chest</b></button>`,
       "chest",
     );
+    opened.add(assignment);
+  }
+  for (const [assignment, steps] of rewards(report.steps)) {
+    await openWeek(assignment);
     for (const step of steps) {
       if (step.kind === "tm") {
         if (p.moves.includes(step.v)) continue;
@@ -431,7 +435,10 @@ async function train() {
     }
   }
   p.xp=p.exp;
-  for(const {roll,reserved} of pendingRolls(report.rolls)) await openRoll(roll,reserved);
+  for (const {roll, reserved} of pendingRolls(report.rolls)) {
+    await openWeek(roll.name);
+    await revealRoll(roll, reserved);
+  }
   render();
   await finish();
 }

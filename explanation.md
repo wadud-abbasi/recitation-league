@@ -22,7 +22,7 @@ As XP is applied, your Pokémon may level up, evolve or learn moves. Tap a move 
 
 - With a free move slot, choose **Learn** or **Pass**.
 - With four moves, tap the move you want to forget. Check the highlighted choice, then tap it again or press **Replace**. **Pass** keeps your current moves.
-- Open each reward chest as it appears. With a Pokémon already selected, 4 out of 5 earns one chest and 4.5 or 5 earns two. Each prize appears in turn. Tap the heading to move ahead.
+- Open the chest for each week you scored at least 4 out of 5. Scores of 4.5 or 5 earn extra prizes in the same chest. Each prize appears in turn. Tap the heading to move ahead.
 - For **Ability Change**, compare both abilities. **Replace** accepts the one on the right. **Pass** keeps your current ability. A later change can offer your original ability again.
 - Reward moves are learned automatically. When all four slots are full, the highlighted move is replaced. A Nature Mint changes how your stats grow. Each vitamin adds up to 10 effort values to one stat. Sometimes the stat only increases after another vitamin or level.
 - Your first held item fills an empty slot. Other items go into your Bag. Tap the held item to see them. Older links may still offer an item or TM choice.
