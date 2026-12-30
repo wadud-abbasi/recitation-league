@@ -292,9 +292,7 @@ async function revealRoll(roll,reserved) {
         const preview={...p,genes:[...p.genes]};
         applyPrize(preview,event,reserved);
         const before=stats(p,data)[v],after=stats(preview,data)[v],stat=labels[v];
-        description=event.amount ? `Adds ${event.amount} ${stat} EVs.<br>`+
-          (after!==before ? `${stat} rises from ${before} to ${after}.` : `${stat} stays at ${before} for now.`)
-          : "EV limit reached. No EVs can be added.";
+        description=`${stat} ${before} → ${after}`;
         buttons=action(1,"Continue","go");
       }else if(kind==="mint"){
         name=natures[v]+" Mint";
