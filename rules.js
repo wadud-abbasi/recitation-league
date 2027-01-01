@@ -1,4 +1,4 @@
-import { starterKeys } from "./starters.js";
+import { starterKeys } from "./starters.js?v=roster-1";
 import {check,encode,decode} from "./codec.js?v=weekly-4";
 import {choose,stats} from "./journey.js";
 import {firstCurrentRow,branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls,needsChoice} from "./rewards.js?v=weekly-4";
