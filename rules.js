@@ -1,13 +1,16 @@
-import { starterKeys } from "./starters.js?v=roster-1";
+import { starterKeys, replyStarterKeys } from "./starters.js?v=roster-2";
 import {check,encode,decode} from "./codec.js?v=weekly-4";
 import {choose,stats} from "./journey.js";
 import {firstCurrentRow,branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls,needsChoice} from "./rewards.js?v=weekly-4";
 export {branch};
 export function view(s,d,starter=null){
+  return buildView(s,d,starter,starterKeys);
+}
+function buildView(s,d,starter,allowed){
   const keys=Object.values(d.catalog.species), abilities=Object.values(d.catalog.abilities);
   const p=structuredClone(s);
   if(p.species===1023){
-    check(Number.isInteger(starter) && starterKeys(d,p.starterRules).includes(keys[starter]));
+    check(Number.isInteger(starter) && allowed(d,p.starterRules).includes(keys[starter]));
     delete p.starterRules;
     p.species=starter;p.starter=starter;
     const form=d.species[keys[starter]];
@@ -49,10 +52,10 @@ export function view(s,d,starter=null){
     finalAbility,finalSpecies:currentSpecies};
 }
 export function play(source,d,starter,answers){
-  return replay(source,d,starter,answers,true);
+  return replay(source,d,starter,answers,true,starterKeys);
 }
-function replay(source,d,starter,answers,interactive,verifyPrevious=false){
-  const p=view(source,d,starter);
+function replay(source,d,starter,answers,interactive,allowed,verifyPrevious=false){
+  const p=buildView(source,d,starter,allowed);
   if(interactive) delete p.legacyBag;
   let i=0;
   for(const step of p.steps){
@@ -97,7 +100,7 @@ export function validate(source,code,d){
   const historical=s.rolls.every(r=>r.row<firstCurrentRow);
   const automatic=historical && s.rolls.some(r=>!r.done) && code===encode(p,{legacy:true}) &&
     source===encode(s,{legacy:true}) && (code!==result || p.legacyBag?.length);
-  check(replay(s,d,p.starter,p.choices,!automatic,historical)===result);
+  check(replay(s,d,p.starter,p.choices,!automatic,replyStarterKeys,historical)===result);
   return p;
 }
 export function summary(p,d){

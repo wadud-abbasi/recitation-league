@@ -1,9 +1,8 @@
-import { emblem } from "./art.js";
 import { spriteTag, watchSprites } from "./sprites.js";
-import { view, play } from "./rules.js?v=roster-1";
+import { view, play } from "./rules.js?v=roster-2";
 import {encode} from "./codec.js?v=weekly-4";
 import {resolvePrize,applyPrize,vitamins,pendingRolls,needsChoice} from "./rewards.js?v=weekly-4";
-import { starterKeys } from "./starters.js?v=roster-1";
+import { starterKeys } from "./starters.js?v=roster-2";
 import { loadMedia } from "./media.js?v=rolls-2";
 import { levelUp } from "./effects.js";
 import {
@@ -459,7 +458,7 @@ async function pickStarter() {
       const name = esc(data.species[k].name);
       return action(
         forms.indexOf(k),
-        `${spriteTag(data, k) || emblem(data.species[k].types[0])}<span>${name}</span>`,
+        `${spriteTag(data, k)}<span>${name}</span>`,
         "starter",
       );
     })

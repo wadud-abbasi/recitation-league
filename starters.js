@@ -27,11 +27,25 @@ function catalog(d) {
   return entries;
 }
 
-export function starterKeys(d, rules) {
+// Replies from earlier releases must still pass the course policy that was
+// encoded in the ID, even if that species has since left the visual picker.
+export function replyStarterKeys(d, rules) {
   if (!rules) return Object.keys(d.starters); // Previously issued IDs.
   return catalog(d).filter(({basic,group,total,types}) =>
     (!rules.basicOnly || basic) && (!group || rules[group]) &&
     total<=rules.maxBaseTotal &&
     (!rules.allowedTypes?.length || types.some(t=>rules.allowedTypes.includes(t)))
   ).map(entry=>entry.key);
+}
+
+// The editor can take any branch depending on the student's ID. Check all
+// forward paths, including intermediate forms, against the bundled GIF index.
+function animatedLine(d,key) {
+  const form=d.species[key];
+  return !!form?.spriteid && d.sprites[key]===form.spriteid &&
+    form.evolutions.every(next=>animatedLine(d,next));
+}
+
+export function starterKeys(d, rules) {
+  return replyStarterKeys(d,rules).filter(key=>animatedLine(d,key));
 }
