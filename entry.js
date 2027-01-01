@@ -12,7 +12,7 @@ async function open(raw, checkpoint = null) {
     const code = raw.replace(/\s/g, "");
     const [{ start }, dex] = await Promise.all([
       import("./editor.js?v=roster-2"),
-      fetch("./data.json", { cache: "no-cache" }).then((r) => r.json()),
+      fetch("./data.json?v=roster-3", { cache: "no-cache" }).then((r) => r.json()),
     ]);
     await start({...decode(code,dex),code}, settings, dex, checkpoint);
   } catch (e) {
