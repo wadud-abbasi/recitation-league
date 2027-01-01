@@ -42,6 +42,8 @@ test("every selectable stage and reachable evolution has a local GIF", () => {
   assert(!partial.includes("espurr"));
   assert(partial.includes("incineroar"));
   assert(partial.includes("meowstic"));
+  // All current forms have their own artwork, including East Sea and Alcremie variants.
+  assert.equal(new Set(Object.values(data.sprites)).size,keys.length);
   const seen=new Set();
   function visit(key) {
     if(seen.has(key)) return;
@@ -52,7 +54,7 @@ test("every selectable stage and reachable evolution has a local GIF", () => {
     assert.match(bytes.toString("ascii",0,6),/^GIF8[79]a$/,key);
     for(const next of data.species[key].evolutions) visit(next);
   }
-  for(const key of [...all,...starterKeys(data,null)]) visit(key);
+  for(const key of keys) visit(key);
 });
 
 test("old blank codes and confirmed replies retain their original bytes", () => {
