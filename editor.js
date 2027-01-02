@@ -1,6 +1,6 @@
 import { spriteTag, watchSprites } from "./sprites.js";
-import { view, play } from "./rules.js?v=doubles-1";
-import {encode} from "./codec.js?v=doubles-1";
+import { view, play } from "./rules.js?v=moves-1";
+import {encode} from "./codec.js?v=moves-1";
 import {resolvePrize,applyPrize,vitamins,pendingRolls,needsChoice} from "./rewards.js?v=doubles-1";
 import { starterKeys } from "./starters.js?v=roster-2";
 import { loadMedia } from "./media.js?v=rolls-2";
@@ -44,7 +44,7 @@ let recovering = false;
 function checkpoint(slot = null, preview = null) {
   if (!recovering) return;
   try {
-    history.replaceState({ training: { code: source.code, decisions, slot, preview } }, "");
+    history.replaceState({ training: { code: source.code, decisions, slot, preview, movePlan: 1 } }, "");
   } catch {
     // Some webviews restrict or throttle history writes. Keep training in memory.
     recovering = false;
@@ -435,6 +435,8 @@ export async function start(verified, settings, dex, resume = null) {
   const index=key=>Object.values(data.catalog[key]);
   forms=index("species"); abilities=index("abilities"); natures=index("natures"); items=index("items");
   report=view(source,data,source.species===1023 ? await pickStarter() : null);
+  // Old checkpoints index choices by position. Never apply a saved slot to a new move.
+  if (replay && replay.movePlan!==1 && report.inheritance) replay=null;
   report.abilityNames=abilities;
   report.completed=source.species!==1023 && !report.remaining && !report.steps.length && !report.rolls.some(r=>!r.done);
   p = {

@@ -33,6 +33,10 @@ Run `node --test tests/*.test.mjs` to check every pair of groups and the earlier
 
 The six EVs in the ID are the only persistent stat investment. A vitamin adds up to 10 EVs, limited to 252 per stat and 510 total, including existing Speed EVs. At capacity the vitamin is consumed without increasing EVs. Natural stat growth, nature multipliers and rounding are calculated from the current state each time.
 
+On an evolution line with one path from its base to its final form, the editor checks earlier stages for missing level-up moves. It reserves the line's regular moves through level 100 first. If a move has no place in that schedule, the editor offers it at the earlier stage's level, once. A new training session covers only the levels gained since the saved ID. Split families keep their original rules.
+
+The choice count in a returned ID carries a schedule flag when inheritance changes a prompt sequence. Existing replies replay their original prompts. After the flag is set, the validator requires the updated schedule on future returns.
+
 The bundled data uses PokéAPI level and machine lists closest to Generation VIII and Pokémon Showdown metadata. The course uses level 36 for trades and 30 for other special evolutions without a minimum level. Branch selection is repeatable per student and family. See credits.html for attribution.
 
 Request ID Change opens a Gmail draft containing Previous ID, New Request ID, your final summary and a link to reopen the result. Press Send yourself. Save tile downloads the visible summary as a PNG. Gmail compose links support text only.

@@ -2,6 +2,9 @@
 import {rows, firstCurrentRow, firstDoublesRow, rewardTier, isChange, hasFallback, vitamins, rareItems} from "./rewards.js?v=doubles-1";
 import {canPack, packRewards, unpackRewards} from "./compact.js?v=doubles-1";
 const utf8 = new TextEncoder(), text = new TextDecoder("utf-8",{fatal:true});
+// Counts through 2048 were valid in all previous versions. This bit tags
+// the level-up schedule only when the choice sequence changes.
+const inheritedMoves = 4096;
 const defaults = [31,31,31,31,31,31,0,0,0,0,0,0];
 export function check(ok){if(!ok) throw Error("Invalid Poke ID or unavailable choice.");}
 // Fixed order for the optional type bitmask. Never derive wire indexes from the menu.
@@ -40,7 +43,9 @@ export function encode(p,{legacy=false}={}){
   word(p.course);
   num(p.species);num(p.xp);num(p.xp_total);
   const custom=p.genes.some((x,i)=>x!==defaults[i]);
-  bytes.push(p.nature|(custom?32:0)|(p.starter!=null?64:0)|(p.choices.length?128:0));
+  const decisions=p.choices.length>0 || p.inheritance;
+  check(p.choices.length<=2048 && (!p.inheritance || p.species!==1023));
+  bytes.push(p.nature|(custom?32:0)|(p.starter!=null?64:0)|(decisions?128:0));
   if(custom && packed) {
     const mask=p.genes.reduce((m,x,i)=>m | ((x!==defaults[i])<<i),0);
     num(mask);
@@ -57,8 +62,8 @@ export function encode(p,{legacy=false}={}){
     if(r.tm)num(r.tm);
   }
   if(p.starter!=null)num(p.starter);
-  if(p.choices.length){
-    num(p.choices.length);
+  if(decisions){
+    num(p.choices.length+(p.inheritance?inheritedMoves:0));
     let v=0,n=0;
     for(const x of p.choices){
       check(Number.isInteger(x)&&x>=0&&x<=6);v|=x<<n;n+=3;
@@ -140,7 +145,9 @@ export function decode(code,data){
   }
   if(flags&64)p.starter=num();
   if(flags&128){
-    const n=num();check(n<=2048);
+    let n=num();
+    if(n>=inheritedMoves){p.inheritance=true;n-=inheritedMoves;}
+    check(n<=2048);
     let v=0,k=0;
     for(let j=0;j<n;j++){if(k<3){v|=byte()<<k;k+=8;}p.choices.push(v&7);v>>=3;k-=3;}
   }

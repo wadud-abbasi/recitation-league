@@ -1,12 +1,13 @@
 import { starterKeys, replyStarterKeys } from "./starters.js?v=roster-2";
-import {check,encode,decode} from "./codec.js?v=doubles-1";
+import {check,encode,decode} from "./codec.js?v=moves-1";
+import {startingMoves,moveSchedule} from "./inheritance.js";
 import {choose,stats} from "./journey.js";
 import {firstCurrentRow,branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls,needsChoice} from "./rewards.js?v=doubles-1";
 export {branch};
 export function view(s,d,starter=null){
   return buildView(s,d,starter,starterKeys);
 }
-function buildView(s,d,starter,allowed){
+function buildView(s,d,starter,allowed,inherit=true){
   const keys=Object.values(d.catalog.species), abilities=Object.values(d.catalog.abilities);
   const p=structuredClone(s);
   if(p.species===1023){
@@ -15,7 +16,7 @@ function buildView(s,d,starter,allowed){
     p.species=starter;p.starter=starter;
     const form=d.species[keys[starter]];
     p.ability=abilities.indexOf(form.abilities[0]);
-    p.moves=[...new Set([1,2,3,4,5].flatMap(l=>form.learn[l]||[]))].slice(-4);
+    p.moves=startingMoves(form);
     // A pending partner can already have the shared starter allowance.
     const start=d.curves[form.growth][5];
     p.xp_total+=Math.max(0,start-p.xp);
@@ -26,23 +27,33 @@ function buildView(s,d,starter,allowed){
   check(level>=5);
   const steps=[],seen=new Set(p.moves);
   let finalAbility=p.ability, currentSpecies=p.species;
-  function learn(at,l){
-    for(const v of form.learn[l]||[])if(!seen.has(v)){
-      steps.push({kind:"learn",at,v});seen.add(v);
+  const plan=inherit && curve[level+1]<=p.xp_total
+    ? moveSchedule(d,key,keys[p.starter],level) : null;
+  function learn(at,moves,inherited=false){
+    for(const v of moves||[])if(!seen.has(v)){
+      seen.add(v);
+      // A passed native move can otherwise reappear after a weekly reload.
+      if(plan && plan.native.get(v)<at) {
+        p.inheritance=true;
+        continue;
+      }
+      if(inherited) p.inheritance=true;
+      steps.push({kind:"learn",at,v});
     }
   }
   for(let at=level+1;at<=100&&curve[at]<=p.xp_total;at++){
-    learn(at,at);
+    learn(at,form.learn[at]);
     const evos=form.evolutions.filter(k=>d.species[k]);
-    if(!evos.length)continue;
-    const target=evos[branch(p.owner+":"+key,evos.length)];
-    if(at<d.species[target].at)continue;
-    key=target;form=d.species[key];
-    const next=keys.indexOf(key);
-    finalAbility=evolvedAbility({species:currentSpecies,ability:finalAbility,regular:p.regular},d,next);
-    currentSpecies=next;
-    steps.push({kind:"evolve",at,v:next,ability:finalAbility});
-    learn(at,0);learn(at,at);
+    const target=evos.length ? evos[branch(p.owner+":"+key,evos.length)] : null;
+    if(target && at>=d.species[target].at){
+      key=target;form=d.species[key];
+      const next=keys.indexOf(key);
+      finalAbility=evolvedAbility({species:currentSpecies,ability:finalAbility,regular:p.regular},d,next);
+      currentSpecies=next;
+      steps.push({kind:"evolve",at,v:next,ability:finalAbility});
+      learn(at,form.learn[0]);learn(at,form.learn[at]);
+    }
+    if(plan) learn(at,plan.extra.get(at),true);
   }
   for(const r of p.prizes){
     if(r.item&&!r.itemDone)steps.push({kind:"item",at:r.name,v:Object.values(d.catalog.items).indexOf(d.catalog.rewards[r.item])});
@@ -54,8 +65,8 @@ function buildView(s,d,starter,allowed){
 export function play(source,d,starter,answers){
   return replay(source,d,starter,answers,true,starterKeys);
 }
-function replay(source,d,starter,answers,interactive,allowed,verifyPrevious=false){
-  const p=buildView(source,d,starter,allowed);
+function replay(source,d,starter,answers,interactive,allowed,verifyPrevious=false,inherit=true){
+  const p=buildView(source,d,starter,allowed,inherit);
   if(interactive) delete p.legacyBag;
   let i=0;
   for(const step of p.steps){
@@ -96,11 +107,14 @@ export function validate(source,code,d){
   const result=encode(p);
   check(encode(s)!==result && s.owner===p.owner && s.course===p.course);
   check(s.species===1023 || s.xp<s.xp_total || s.rolls.some(r=>!r.done) || s.prizes.some(r=>r.item&&!r.itemDone||r.tm&&!r.tmDone));
-  // Only returns issued by the old automatic editor use the old choice list.
-  const historical=s.rolls.every(r=>r.row<firstCurrentRow);
+  // A reply created before inheritance must replay its original prompts.
+  // Once a slot uses the new schedule it cannot revert to the old rules.
+  check(!s.inheritance || p.inheritance);
+  const historical=!p.inheritance && s.rolls.every(r=>r.row<firstCurrentRow);
   const automatic=historical && s.rolls.some(r=>!r.done) && code===encode(p,{legacy:true}) &&
     source===encode(s,{legacy:true}) && (code!==result || p.legacyBag?.length);
-  check(replay(s,d,p.starter,p.choices,!automatic,replyStarterKeys,historical)===result);
+  const expected=replay(s,d,p.starter,p.choices,!automatic,replyStarterKeys,historical,!!p.inheritance);
+  check(expected===result);
   return p;
 }
 export function summary(p,d){

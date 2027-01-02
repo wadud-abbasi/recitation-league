@@ -20,6 +20,8 @@ Use the search box to narrow the list, then tap the Pokémon you want. If you al
 
 As XP is applied, your Pokémon may level up, evolve or learn moves. Tap a move to see what it does. You can also hover over it with a mouse.
 
+If your Pokémon has a single evolution path, it can still learn a move that only its earlier form would offer. For example, Cloyster can learn Shell Smash at level 44. Moves your Pokémon would learn later keep their usual levels.
+
 - With a free move slot, choose **Learn** or **Pass**.
 - With four moves, tap the move you want to forget. Check the highlighted choice, then tap it again or press **Replace**. **Pass** keeps your current moves.
 - Open the chest for each week you scored at least 4 out of 5. Scores of 4.5 or 5 earn extra prizes in the same chest. Each prize waits for you to press a button. Each roll gives one or two rewards. With two new rolls, you have a 50% chance of getting one vitamin. Earlier chests keep their original prizes. You can get one Nature Mint or Ability Change offer per Pokémon per week, even if you pass.
