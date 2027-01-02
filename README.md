@@ -10,20 +10,24 @@ For level-up moves, reward moves and TMs with a full moveset, select a slot and 
 
 Move rarity determines eligibility for new reward chests. Each entry in `data.json` carries a `rarity` of `Common`, `Rare` or `Epic`. Common moves keep the type artwork and name. Rare and Epic show a label on the bottom right. Only newly offered Rare and Epic moves have a mist border and five-square sparkles. Power and accuracy remain in the detail panel. Common moves are never awarded in new chests.
 
-For selected Pokémon, scores of 4 and 4.5 unlock the first and second rolls respectively. A score of 5 still grants two. The weekly chart has 99 tickets for each group. A Pokémon can receive at most one Ability Change or Nature Mint offer per week, including a passed offer. The second group remains fixed when a grade changes. Previously issued groups retain their prizes. Every roll includes a vitamin. Each prize waits for a decision. Ability Change offers Replace or Pass. A subsequent change can restore the original regular ability slot. Reward moves use the same picker as level-up moves. Nature Mints compare the current and proposed natures and offer Replace or Pass. Press Continue to confirm a vitamin. Equip or swap an item, or pass to keep the current held item. Each Pokémon holds only one item.
+A score of 4 earns one roll. Scores of 4.5 and 5 earn two. Each roll uses the following distribution.
 
-The workbook stores each assignment's fixed prizes by Pokémon slot and roll number. Version 4 adds eight reward groups while preserving previous row numbers. Versions 1, 2 and 3 still open. All rewards, fallbacks, stat changes and completion flags stay in the same ID. The workbook compares the full decoded source, replays the submitted decisions and checks the complete result in its canonical encoding. A roll settles in one transaction.
-
-| Group including its vitamin | Tickets out of 99 |
+| Possible rewards | Chance per roll |
 | --- | ---: |
-| Rare move + vitamin | 30 |
-| Held item + vitamin | 20 |
-| Epic move + vitamin | 7 |
-| Nature mint + vitamin | 6 |
-| Ability change + vitamin | 4 |
-| Rare move + held item + vitamin | 20 |
-| Epic move + held item + vitamin | 8 |
-| Two rare moves + vitamin | 4 |
+| Rare move + held item | 35% |
+| Epic move + held item | 15% |
+| Rare move + vitamin | 15% |
+| Held item + vitamin | 10% |
+| Rare move | 10% |
+| Ability Change | 7% |
+| Nature Mint | 5% |
+| Two Rare moves | 3% |
+
+The two rolls are paired so each Pokémon gets at most one vitamin and at most one Ability Change or Nature Mint offer per week. Passing still counts. Two new rolls give a 50% chance of a vitamin, a 14% chance of an ability ticket and a 10% chance of a mint. Over eleven such weeks, about 19% of Pokémon get no ability ticket. A Pokémon without a hidden ability gets a held item in its place. An unavailable move also has a saved item alternative.
+
+Choose a move to replace, equip an item, accept a change or pass. A later Ability Change can restore the previous regular ability slot. Confirm vitamins with Continue. Each Pokémon holds one item.
+
+The workbook saves rewards by assignment, Pokémon slot and roll number. Grade corrections preserve earlier offers, including completed and temporarily hidden ones. All four PokéID versions still open. Rows 0–23 retain their original prizes, move eligibility and automatic replacement order using the frozen ratings in `original-tiers.js`. New rolls use rows 24–31 and the current doubles ratings in `data.json`. The move tiles show current ratings. A rating change leaves learned moves in place. The workbook validates a reply by replaying its decisions and comparing the entire encoded result.
 
 Run `node --test tests/*.test.mjs` to check every pair of groups and the earlier ID formats.
 

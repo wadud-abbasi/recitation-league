@@ -1,7 +1,7 @@
 import { spriteTag, watchSprites } from "./sprites.js";
-import { view, play } from "./rules.js?v=roster-2";
-import {encode} from "./codec.js?v=weekly-4";
-import {resolvePrize,applyPrize,vitamins,pendingRolls,needsChoice} from "./rewards.js?v=weekly-4";
+import { view, play } from "./rules.js?v=doubles-1";
+import {encode} from "./codec.js?v=doubles-1";
+import {resolvePrize,applyPrize,vitamins,pendingRolls,needsChoice} from "./rewards.js?v=doubles-1";
 import { starterKeys } from "./starters.js?v=roster-2";
 import { loadMedia } from "./media.js?v=rolls-2";
 import { levelUp } from "./effects.js";
@@ -274,7 +274,7 @@ const rewardLabels={rare:"Rare Move",epic:"Epic Move",special:"Held Item",
 async function revealRoll(roll,reserved) {
   const title=esc(roll.name);
   for(const prize of roll.prizes){
-    const event=resolvePrize(p,data,prize,reserved,true);
+    const event=resolvePrize(p,data,prize,reserved,true,roll.row);
     const {kind,v}=event;
     const heading=title+"<span>"+rewardLabels[kind]+"</span>";
     let answer;

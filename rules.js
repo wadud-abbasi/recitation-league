@@ -1,7 +1,7 @@
 import { starterKeys, replyStarterKeys } from "./starters.js?v=roster-2";
-import {check,encode,decode} from "./codec.js?v=weekly-4";
+import {check,encode,decode} from "./codec.js?v=doubles-1";
 import {choose,stats} from "./journey.js";
-import {firstCurrentRow,branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls,needsChoice} from "./rewards.js?v=weekly-4";
+import {firstCurrentRow,branch,evolvedAbility,resolvePrize,applyPrize,pendingRolls,needsChoice} from "./rewards.js?v=doubles-1";
 export {branch};
 export function view(s,d,starter=null){
   return buildView(s,d,starter,starterKeys);
@@ -74,7 +74,7 @@ function replay(source,d,starter,answers,interactive,allowed,verifyPrevious=fals
     p.rolls.filter(r=>!r.done).reduce((n,r)=>n+r.prizes.filter(x=>x.kind!=="mint" && needsChoice(x.kind)).length,0);
   for(const {roll,reserved} of pendingRolls(p.rolls)) {
     for(const prize of roll.prizes) {
-      const event=resolvePrize(p,d,prize,reserved,interactive);
+      const event=resolvePrize(p,d,prize,reserved,interactive,roll.row);
       // Verify already-issued automatic replies using their historical bytes.
       if(!interactive && (event.kind==="special" || event.kind==="item")) {
         if(p.item) (p.legacyBag??=[]).push(event.v);

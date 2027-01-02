@@ -1,3 +1,4 @@
+import {originalTier} from "./original-tiers.js";
 import {choose} from "./journey.js";
 // Rows 0–15 are fixed by already-issued IDs. Never draw from them again.
 const historical = [
@@ -7,24 +8,32 @@ const historical = [
   ["rare", "mint", "item"], ["ability", "rare"], ["epic", "mint", "item"],
   ["rare", "special", "mint"], ["ability", "rare", "mint"], ["epic", "rare", "item"],
 ];
-// Each entry has a stable wire ID, a ticket count and the prizes before its vitamin.
+// Rows 16-23 use the first weekly cap and always carry a vitamin.
 export const firstCurrentRow = historical.length;
-const chart = [
-  [30, "rare"],
-  [20, "item"],
-  [ 7, "epic"],
-  [ 6, "mint"],
-  [ 4, "ability"],
-  [20, "rare", "item"],
-  [ 8, "epic", "item"],
-  [ 4, "rare", "rare"],
+const previous = [
+  ["rare"], ["item"], ["epic"], ["mint"], ["ability"],
+  ["rare","item"], ["epic","item"], ["rare","rare"],
 ];
-export const rows = [...historical, ...chart.map(([, ...kinds])=>kinds)]
-  .map(kinds=>[...kinds,"vitamin"]);
-const tickets = chart.flatMap(([weight],i)=>Array(weight).fill(firstCurrentRow+i));
+// Stable five-bit IDs 24-31. Keep each capped group contiguous.
+export const firstDoublesRow = firstCurrentRow + previous.length;
+const chart = [
+  [35, "rare","item"], [15, "epic","item"],
+  [15, "rare","vitamin"], [10, "item","vitamin"],
+  [10, "rare"], [7, "ability"], [5, "mint"], [3, "rare","rare"],
+];
+export const rows = [
+  ...[...historical,...previous].map(kinds=>[...kinds,"vitamin"]),
+  ...chart.map(([, ...kinds])=>kinds),
+];
+export function rewardTier(d,id,row=firstDoublesRow) {
+  if(!d.moves[id]) return undefined;
+  return row<firstDoublesRow ? originalTier(id) : d.moves[id].rarity;
+}
+const tickets = chart.flatMap(([weight],i)=>Array(weight).fill(firstDoublesRow+i));
 export const isChange = kind => kind==="ability" || kind==="mint";
 const changes = row => rows[row].some(isChange);
-const ordinary = tickets.filter(row=>!changes(row));
+const hasVitamin = row => rows[row].includes("vitamin");
+const uncapped = tickets.filter(row=>!changes(row)&&!hasVitamin(row));
 export const vitamins = ["HP Up", "Protein", "Iron", "Calcium", "Zinc"];
 export const rareItems = ["Focus Sash", "Life Orb", "Leftovers", "Rocky Helmet", "Expert Belt", "Air Balloon"];
 export const hasFallback = kind => ["ability", "rare", "epic"].includes(kind);
@@ -33,16 +42,22 @@ export function branch(seed,n){
   for(const c of seed) h=Math.imul(h^c.charCodeAt(0),16777619);
   return (h>>>0)%n;
 }
-// The ten change tickets are contiguous. Separate paired draws by 10–89
-// places, wrapping at 99. Each position still has all 99 tickets equally
-// represented, and no pair can land in that block twice.
-const gap = tickets.length - ordinary.length;
+// Rotate the second ticket by 25..75. Neither the 25 vitamin tickets
+// nor the 12 change tickets can repeat. Each roll is marginally uniform.
+const gap = Math.max(tickets.filter(hasVitamin).length,tickets.filter(changes).length);
 const offsets = tickets.length - 2*gap + 1;
 export const pairCount = tickets.length * offsets;
 export function weeklyRows(pair) {
   const first=pair%tickets.length;
   const second=(first+gap+Math.floor(pair/tickets.length))%tickets.length;
   return [tickets[first],tickets[second]];
+}
+// Mix successive week numbers without changing evolution branches or old seeds.
+export function weeklyPair(week) {
+  let h=branch(week,2**32);
+  h=Math.imul(h^(h>>>16),0x7feb352d);
+  h=Math.imul(h^(h>>>15),0x846ca68b);
+  return ((h^(h>>>16))>>>0)%pairCount;
 }
 const index = (list, name) => Object.values(list).indexOf(name);
 const formOf = (p,d) => d.species[d.catalog.species[p.species]];
@@ -51,7 +66,7 @@ const effective = (d,n) => d.natures[d.catalog.natures[n]].join("/");
 const rank = {Common:0, Rare:1, Epic:2};
 const moveTier = kind => kind === "epic" ? "Epic" : "Rare";
 
-export function compatible(p,d) {
+export function compatible(p,d,row=firstDoublesRow) {
   const form = formOf(p,d);
   const level = d.curves[form.growth].findLastIndex(x => x <= p.xp);
   const moves = new Set(form.tms);
@@ -64,7 +79,7 @@ export function compatible(p,d) {
     for (const [at, ids] of Object.entries(prev.learn))
       if (+at <= level) for (const id of ids) moves.add(id);
   }
-  return [...moves].filter(id => rank[d.moves[id]?.rarity] > 0);
+  return [...moves].filter(id => rank[rewardTier(d,id,row)] > 0);
 }
 
 export function evolvedAbility(p,d,next) {
@@ -86,12 +101,14 @@ const mintOptions = (p,d) => Object.values(d.catalog.natures).map((_,i)=>i)
 export function draw(p,d,name,n,reserved,saved=[]) {
   const week = JSON.stringify([4,p.course,p.owner,name]);
   const seed = week+":"+n;
-  let row = weeklyRows(branch(week,pairCount))[n-1];
+  let row = weeklyRows(weeklyPair(week))[n-1];
   // A grade correction can add a group beside an older saved one. Count
   // the offer even if it was passed, completed or temporarily out of view.
-  if(changes(row) && [p.rolls,saved].some(rolls=>rolls.some(r=>
-      r.name===name && r.n!==n && r.prizes.some(prize=>isChange(prize.kind))))) {
-    row=ordinary[branch(seed+":ordinary",ordinary.length)];
+  const conflict = prize => (changes(row) && isChange(prize.kind)) ||
+    (hasVitamin(row) && prize.kind==="vitamin");
+  if([p.rolls,saved].some(rolls=>rolls.some(r=>
+      r.name===name && r.n!==n && r.prizes.some(conflict)))) {
+    row=uncapped[branch(seed+":uncapped",uncapped.length)];
   }
   const taken = new Set([p.item]);
   const thisRoll = new Set();
@@ -139,7 +156,7 @@ export function* pendingRolls(rolls) {
 
 // Resolve against the actual post-level-up state. Both the display and replay
 // call this function; it never mutates the incoming Pokémon.
-export function resolvePrize(p,d,prize,reserved,interactive=false) {
+export function resolvePrize(p,d,prize,reserved,interactive=false,row=firstDoublesRow) {
   const {kind,v,alt} = prize;
   const substitute = {kind:"special",v:alt};
   if (kind === "ability") {
@@ -151,15 +168,15 @@ export function resolvePrize(p,d,prize,reserved,interactive=false) {
     return {kind,v:index(d.catalog.abilities,target),regular,restore};
   }
   if (kind === "rare" || kind === "epic") {
-    if (!v || p.moves.includes(v) || reserved.has(v) || !compatible(p,d).includes(v)
-        || d.moves[v].rarity!==moveTier(kind)) return substitute;
+    if (!v || p.moves.includes(v) || reserved.has(v) || !compatible(p,d,row).includes(v)
+        || rewardTier(d,v,row)!==moveTier(kind)) return substitute;
     if (interactive) return {kind,v};
     // Only historical automatic replies and the workbook projection use a
     // computed slot. Current students always choose a slot or pass.
     let slot = p.moves.length;
     if (slot===4) {
-      const candidates = p.moves.map((id,i)=>({id,i,rank:rank[d.moves[id].rarity] ?? 0}))
-        .filter(x=>!reserved.has(x.id) && x.rank<=rank[d.moves[v].rarity])
+      const candidates = p.moves.map((id,i)=>({id,i,rank:rank[rewardTier(d,id,row)] ?? 0}))
+        .filter(x=>!reserved.has(x.id) && x.rank<=rank[rewardTier(d,v,row)])
         .sort((a,b)=>a.rank-b.rank || a.i-b.i);
       if (!candidates.length) return substitute;
       slot = candidates[0].i;

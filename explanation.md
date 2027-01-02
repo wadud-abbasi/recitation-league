@@ -22,7 +22,7 @@ As XP is applied, your Pokémon may level up, evolve or learn moves. Tap a move 
 
 - With a free move slot, choose **Learn** or **Pass**.
 - With four moves, tap the move you want to forget. Check the highlighted choice, then tap it again or press **Replace**. **Pass** keeps your current moves.
-- Open the chest for each week you scored at least 4 out of 5. Scores of 4.5 or 5 earn extra prizes in the same chest. Each prize waits for you to press a button. Each new group contains two or three rewards including a vitamin. You can get one Nature Mint or Ability Change offer per Pokémon per week, even if you pass.
+- Open the chest for each week you scored at least 4 out of 5. Scores of 4.5 or 5 earn extra prizes in the same chest. Each prize waits for you to press a button. Each roll gives one or two rewards. With two new rolls, you have a 50% chance of getting one vitamin. Earlier chests keep their original prizes. You can get one Nature Mint or Ability Change offer per Pokémon per week, even if you pass.
 - For **Ability Change**, compare both abilities. **Replace** accepts the one on the right. **Pass** keeps your current ability. A later change can offer your original ability again.
 - For reward moves, choose **Learn** if you have space or **Replace** after selecting a move. **Pass** keeps your moves.
 - For a **Nature Mint**, compare both natures. **Replace** switches to the nature on the right. **Pass** keeps the current one.

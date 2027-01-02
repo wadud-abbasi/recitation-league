@@ -1,6 +1,6 @@
 // Portable student state. Only the workbook's local replay authorizes a change.
-import {rows, firstCurrentRow, isChange, hasFallback, vitamins, rareItems} from "./rewards.js?v=weekly-4";
-import {canPack, packRewards, unpackRewards} from "./compact.js?v=weekly-4";
+import {rows, firstCurrentRow, firstDoublesRow, rewardTier, isChange, hasFallback, vitamins, rareItems} from "./rewards.js?v=doubles-1";
+import {canPack, packRewards, unpackRewards} from "./compact.js?v=doubles-1";
 const utf8 = new TextEncoder(), text = new TextDecoder("utf-8",{fatal:true});
 const defaults = [31,31,31,31,31,31,0,0,0,0,0,0];
 export function check(ok){if(!ok) throw Error("Invalid Poke ID or unavailable choice.");}
@@ -171,7 +171,7 @@ export function decode(code,data){
     }
     const length=num(), seen=new Set();
     const stream=packed?unpackRewards(byte,check,rowBits):null;
-    const changeWeeks=new Map();
+    const changeWeeks=new Map(), vitaminWeeks=new Map();
     check(length<=1024);
     for(let j=0;j<length;j++){
       let name,row,n,done;
@@ -195,6 +195,12 @@ export function decode(code,data){
         check(!changeWeeks.has(name) || (!current && !changeWeeks.get(name)));
         changeWeeks.set(name,current);
       }
+      // Keep two old vitamins valid, including on mixed legacy formats.
+      if(rows[row].includes("vitamin")){
+        const capped=row>=firstDoublesRow;
+        check(!vitaminWeeks.has(name) || (!capped && !vitaminWeeks.get(name)));
+        vitaminWeeks.set(name,capped);
+      }
       const prizes=rows[row].map(kind=>{
         const v=packed?stream.value(kind):num()-1;
         if(kind==="mint") check(data.catalog.natures[v]);
@@ -205,7 +211,7 @@ export function decode(code,data){
         const alt=packed?stream.fallback():num();
         check(isRare(alt));
         if(kind==="ability") check(v===-1 || data.catalog.abilities[v]);
-        else check(v===0 || data.moves[v]?.rarity===(kind==="epic"?"Epic":"Rare"));
+        else check(v===0 || rewardTier(data,v,row)===(kind==="epic"?"Epic":"Rare"));
         return {kind,v,alt};
       });
       p.rolls.push({name,n,row,done,prizes});
